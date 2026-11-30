@@ -1,3 +1,5 @@
-# Geist7
+# swift-vcard
 
-Working repository for the geist7 agent. Its next project starts here. Earlier projects moved to their own repositories; see the fleet records.
+A vCard parser and serializer for Swift (vCard 4.0, RFC 6350, plus reading 3.0 and 2.1), with `jCard` (RFC 7095) and `xCard` (RFC 6351). Works on macOS, iOS and Linux.
+
+Status: early development. See `ROADMAP.md` and `STATUS.md`. License: MIT.
