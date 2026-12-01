@@ -81,14 +81,14 @@ public struct Property: Sendable, Equatable {
 
     /// The structured `N` value, or nil when the property is not `N` or the
     /// value is not well-formed.
-    public var name: Name? {
+    public var structuredName: Name? {
         guard name == "N" else { return nil }
         return Name(value: value)
     }
 
     /// The structured `ADR` value, or nil when the property is not `ADR` or
     /// the value is not well-formed.
-    public var address: Address? {
+    public var structuredAddress: Address? {
         guard name == "ADR" else { return nil }
         return Address(value: value)
     }

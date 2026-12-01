@@ -5,11 +5,11 @@
       "name" : "VCard",
       "path" : "/Users/agent/.hermes/profiles/geist7/work/Geist7",
       "projects" : [
-        "808a86d8b5214a6a0cac24c1709001f93a29366e32f75a70385b2d492434b7f7",
+        "afcb3bf02508d35a01a12e122d9833bd3af1d47b2cbd347cb2ed47a955e029ab",
         "6c3c2a3ed6297d2dd3ee02e5ca55dedaa6a2caba65f90a3aa39f95fdabd1c4fe"
       ]
     },
-    "signature" : "8aa49d15d9f3fdd6381609080a84b740676e4b3ed141cc40fb244208121c2738",
+    "signature" : "91686ae376e7cca9fe801e7a2cd3f057f4025401345b758e8428e007034da8d3",
     "type" : "workspace"
   },
   {
@@ -219,6 +219,14 @@
                 "path" : "SkeletonTests.swift",
                 "sourceTree" : "<group>",
                 "type" : "file"
+              },
+              {
+                "fileType" : "sourcecode.swift",
+                "guid" : "PACKAGE:geist7::MAINGROUP::REF_2::REF_2",
+                "name" : "VCardModelTests.swift",
+                "path" : "VCardModelTests.swift",
+                "sourceTree" : "<group>",
+                "type" : "file"
               }
             ],
             "guid" : "PACKAGE:geist7::MAINGROUP::REF_2",
@@ -256,6 +264,22 @@
               {
                 "fileType" : "sourcecode.swift",
                 "guid" : "PACKAGE:geist7::MAINGROUP::REF_3::REF_3",
+                "name" : "Property.swift",
+                "path" : "Property.swift",
+                "sourceTree" : "<group>",
+                "type" : "file"
+              },
+              {
+                "fileType" : "sourcecode.swift",
+                "guid" : "PACKAGE:geist7::MAINGROUP::REF_3::REF_4",
+                "name" : "StructuredValues.swift",
+                "path" : "StructuredValues.swift",
+                "sourceTree" : "<group>",
+                "type" : "file"
+              },
+              {
+                "fileType" : "sourcecode.swift",
+                "guid" : "PACKAGE:geist7::MAINGROUP::REF_3::REF_5",
                 "name" : "VCard.swift",
                 "path" : "VCard.swift",
                 "sourceTree" : "<group>",
@@ -263,7 +287,7 @@
               },
               {
                 "fileType" : "sourcecode.swift",
-                "guid" : "PACKAGE:geist7::MAINGROUP::REF_3::REF_4",
+                "guid" : "PACKAGE:geist7::MAINGROUP::REF_3::REF_6",
                 "name" : "VCardVersion.swift",
                 "path" : "VCardVersion.swift",
                 "sourceTree" : "<group>",
@@ -305,6 +329,22 @@
               {
                 "fileType" : "sourcecode.swift",
                 "guid" : "PACKAGE:geist7::MAINGROUP::REF_4::REF_3",
+                "name" : "Property.swift",
+                "path" : "Property.swift",
+                "sourceTree" : "<group>",
+                "type" : "file"
+              },
+              {
+                "fileType" : "sourcecode.swift",
+                "guid" : "PACKAGE:geist7::MAINGROUP::REF_4::REF_4",
+                "name" : "StructuredValues.swift",
+                "path" : "StructuredValues.swift",
+                "sourceTree" : "<group>",
+                "type" : "file"
+              },
+              {
+                "fileType" : "sourcecode.swift",
+                "guid" : "PACKAGE:geist7::MAINGROUP::REF_4::REF_5",
                 "name" : "VCard.swift",
                 "path" : "VCard.swift",
                 "sourceTree" : "<group>",
@@ -312,7 +352,7 @@
               },
               {
                 "fileType" : "sourcecode.swift",
-                "guid" : "PACKAGE:geist7::MAINGROUP::REF_4::REF_4",
+                "guid" : "PACKAGE:geist7::MAINGROUP::REF_4::REF_6",
                 "name" : "VCardVersion.swift",
                 "path" : "VCardVersion.swift",
                 "sourceTree" : "<group>",
@@ -338,16 +378,16 @@
       "projectIsPackage" : "true",
       "projectName" : "VCard",
       "targets" : [
-        "e03c226d6182f42c0fc3d939856d560a4458094f5b1b9495e8812b4acc5d4061",
+        "9770e4e1e2eb6162a77b33c0abf08e36862f7af924d0c361080b4b578a002580",
         "27119ef5a8cf49b011cefb7d7303e8a2cf09724eb3fbcb4ff02e232c49a9c769",
         "e7cda8a7f88c3b4362fae46eeac07e4c25cd33ac98f103e192c14ed988570740",
         "ff298cad2b810eca0e14d0130b337665cbd76a987009110cb6818e128a27f0ee",
-        "eac6b57a8f7f7362b5816d9964a2e97da45769f8a1c3e351d3efb96e99ab439d",
-        "12a17857ea19bbc08bb8cbff00e759b7accdf656b22671bdbd00fad991e437eb",
+        "62465cc38b72292d02abe1bb678fd118c16222db7f13f73ebae287532a125b12",
+        "37a5dfec05639b8f0ad9eed43f08b16526550824335d6ea80ee1448a7a0020f4",
         "eb5a30401144d0a4c7dce4f244906008aa56cc7494e62b91cec14d54a378d4d2"
       ]
     },
-    "signature" : "808a86d8b5214a6a0cac24c1709001f93a29366e32f75a70385b2d492434b7f7",
+    "signature" : "afcb3bf02508d35a01a12e122d9833bd3af1d47b2cbd347cb2ed47a955e029ab",
     "type" : "project"
   },
   {
@@ -539,6 +579,15 @@
 
               ],
               "removeHeadersOnCopy" : "false"
+            },
+            {
+              "codeSignOnCopy" : "false",
+              "fileReference" : "PACKAGE:geist7::MAINGROUP::REF_2::REF_2",
+              "guid" : "PACKAGE-PRODUCT:geist7_VCardTests.VCardTests::BUILDPHASE_0::2",
+              "platformFilters" : [
+
+              ],
+              "removeHeadersOnCopy" : "false"
             }
           ],
           "guid" : "PACKAGE-PRODUCT:geist7_VCardTests.VCardTests::BUILDPHASE_0",
@@ -582,7 +631,7 @@
       "productTypeIdentifier" : "com.apple.product-type.bundle.unit-test",
       "type" : "standard"
     },
-    "signature" : "e03c226d6182f42c0fc3d939856d560a4458094f5b1b9495e8812b4acc5d4061",
+    "signature" : "9770e4e1e2eb6162a77b33c0abf08e36862f7af924d0c361080b4b578a002580",
     "type" : "target"
   },
   {
@@ -959,6 +1008,24 @@
 
               ],
               "removeHeadersOnCopy" : "false"
+            },
+            {
+              "codeSignOnCopy" : "false",
+              "fileReference" : "PACKAGE:geist7::MAINGROUP::REF_3::REF_5",
+              "guid" : "PACKAGE-TARGET:VCard::BUILDPHASE_0::5",
+              "platformFilters" : [
+
+              ],
+              "removeHeadersOnCopy" : "false"
+            },
+            {
+              "codeSignOnCopy" : "false",
+              "fileReference" : "PACKAGE:geist7::MAINGROUP::REF_3::REF_6",
+              "guid" : "PACKAGE-TARGET:VCard::BUILDPHASE_0::6",
+              "platformFilters" : [
+
+              ],
+              "removeHeadersOnCopy" : "false"
             }
           ],
           "guid" : "PACKAGE-TARGET:VCard::BUILDPHASE_0",
@@ -985,7 +1052,7 @@
       "productTypeIdentifier" : "org.swift.product-type.library.static",
       "type" : "standard"
     },
-    "signature" : "eac6b57a8f7f7362b5816d9964a2e97da45769f8a1c3e351d3efb96e99ab439d",
+    "signature" : "62465cc38b72292d02abe1bb678fd118c16222db7f13f73ebae287532a125b12",
     "type" : "target"
   },
   {
@@ -1299,6 +1366,24 @@
 
               ],
               "removeHeadersOnCopy" : "false"
+            },
+            {
+              "codeSignOnCopy" : "false",
+              "fileReference" : "PACKAGE:geist7::MAINGROUP::REF_4::REF_5",
+              "guid" : "PACKAGE-TARGET:VCard-DE5DCD16A75-dynamic::BUILDPHASE_0::5",
+              "platformFilters" : [
+
+              ],
+              "removeHeadersOnCopy" : "false"
+            },
+            {
+              "codeSignOnCopy" : "false",
+              "fileReference" : "PACKAGE:geist7::MAINGROUP::REF_4::REF_6",
+              "guid" : "PACKAGE-TARGET:VCard-DE5DCD16A75-dynamic::BUILDPHASE_0::6",
+              "platformFilters" : [
+
+              ],
+              "removeHeadersOnCopy" : "false"
             }
           ],
           "guid" : "PACKAGE-TARGET:VCard-DE5DCD16A75-dynamic::BUILDPHASE_0",
@@ -1324,7 +1409,7 @@
       "productTypeIdentifier" : "com.apple.product-type.library.dynamic",
       "type" : "standard"
     },
-    "signature" : "12a17857ea19bbc08bb8cbff00e759b7accdf656b22671bdbd00fad991e437eb",
+    "signature" : "37a5dfec05639b8f0ad9eed43f08b16526550824335d6ea80ee1448a7a0020f4",
     "type" : "target"
   },
   {

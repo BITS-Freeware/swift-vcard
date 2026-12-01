@@ -1,8 +1,9 @@
 # Status
 
-- **Current milestone:** M2 (4.0 model) — starting
-- **Last done:** M1 content-line layer, CI green (run 46546543334).
-- **Next step:** build the 4.0 model (Property, VCard) on top of ContentLine.
+- **Current milestone:** M2 (4.0 model) — done
+- **Last done:** M2: VCard model (parse/serialize), Property, structured N/ADR.
+  RFC 6350 examples 7.2.5 and 8 (author's vCard) parse and round-trip. 35 tests.
+- **Next step:** M3 — 3.0 and 2.1 reading, 3.0 writing.
 - **Blocked on:** nothing.
 
 ## Needs the Maintainer
@@ -15,6 +16,11 @@
   does NOT break where the "\n" is preceded by "\r" (returns 1 element),
   unlike macOS. Split on the two-char "\r\n" instead. Verified in a Linux
   container (swift:6.0). Parser splitLines is unaffected (manual char loop).
+- Round-trip is defined as parse→serialize→parse giving an identical property
+  sequence (names, parameters, values, order). Byte-identity is not required:
+  the serializer escapes `;` and `,` in values, which some RFC examples omit.
+- `Property.structuredName`/`structuredAddress` (not `name`/`address`) to avoid
+  clashing with the `name` field.
 
 ## Log
 
@@ -22,3 +28,4 @@
 - 2026-11-30: M0 skeleton: Package.swift, VCard placeholder, check.sh, CI. CI green.
 - 2026-11-30: M1 content-line layer (parser/serializer, VCardVersion, decision 0001). 24 tests.
 - 2026-11-30: fixed fold test for Linux CRLF split quirk. M1 CI green.
+- 2026-11-30: M2 4.0 model: VCard parse/serialize, Property, Name/Address, decision 0002. RFC 6350 7.2.5 + 8 round-trip. 35 tests.

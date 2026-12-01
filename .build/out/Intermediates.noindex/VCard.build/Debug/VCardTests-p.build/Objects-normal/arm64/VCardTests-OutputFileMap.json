@@ -35,5 +35,15 @@
     "object" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCardTests-p.build/Objects-normal/arm64/SkeletonTests.o",
     "swift-dependencies" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCardTests-p.build/Objects-normal/arm64/SkeletonTests.swiftdeps",
     "swiftmodule" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCardTests-p.build/Objects-normal/arm64/SkeletonTests~partial.swiftmodule"
+  },
+  "/Users/agent/.hermes/profiles/geist7/work/Geist7/Tests/VCardTests/VCardModelTests.swift" : {
+    "const-values" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCardTests-p.build/Objects-normal/arm64/VCardModelTests.swiftconstvalues",
+    "dependencies" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCardTests-p.build/Objects-normal/arm64/VCardModelTests.d",
+    "diagnostics" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCardTests-p.build/Objects-normal/arm64/VCardModelTests.dia",
+    "index-unit-output-path" : "/VCard.build/Debug/VCardTests-p.build/Objects-normal/arm64/VCardModelTests.o",
+    "llvm-bc" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCardTests-p.build/Objects-normal/arm64/VCardModelTests.bc",
+    "object" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCardTests-p.build/Objects-normal/arm64/VCardModelTests.o",
+    "swift-dependencies" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCardTests-p.build/Objects-normal/arm64/VCardModelTests.swiftdeps",
+    "swiftmodule" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCardTests-p.build/Objects-normal/arm64/VCardModelTests~partial.swiftmodule"
   }
 }

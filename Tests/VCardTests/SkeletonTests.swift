@@ -2,8 +2,8 @@ import XCTest
 @testable import VCard
 
 final class SkeletonTests: XCTestCase {
-    func testVCardHoldsVersion() {
-        let card = VCard(version: "4.0")
-        XCTAssertEqual(card.version, "4.0")
+    func testVCardHoldsVersion() throws {
+        let card = try VCard(text: "BEGIN:VCARD\r\nVERSION:4.0\r\nEND:VCARD\r\n")
+        XCTAssertEqual(card.version, .v4_0)
     }
 }

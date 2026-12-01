@@ -1,0 +1,79 @@
+{
+  "" : {
+    "diagnostics" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCard-t.build/Objects-normal/arm64/VCard-primary.dia",
+    "emit-module-dependencies" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCard-t.build/Objects-normal/arm64/VCard-primary-emit-module.d",
+    "emit-module-diagnostics" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCard-t.build/Objects-normal/arm64/VCard-primary-emit-module.dia",
+    "pch" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCard-t.build/Objects-normal/arm64/VCard-primary-Bridging-header.pch",
+    "swift-dependencies" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCard-t.build/Objects-normal/arm64/VCard-primary.swiftdeps"
+  },
+  "/Users/agent/.hermes/profiles/geist7/work/Geist7/Sources/VCard/ContentLine.swift" : {
+    "const-values" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCard-t.build/Objects-normal/arm64/ContentLine.swiftconstvalues",
+    "dependencies" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCard-t.build/Objects-normal/arm64/ContentLine.d",
+    "diagnostics" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCard-t.build/Objects-normal/arm64/ContentLine.dia",
+    "index-unit-output-path" : "/VCard.build/Debug/VCard-t.build/Objects-normal/arm64/ContentLine.o",
+    "llvm-bc" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCard-t.build/Objects-normal/arm64/ContentLine.bc",
+    "object" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCard-t.build/Objects-normal/arm64/ContentLine.o",
+    "swift-dependencies" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCard-t.build/Objects-normal/arm64/ContentLine.swiftdeps",
+    "swiftmodule" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCard-t.build/Objects-normal/arm64/ContentLine~partial.swiftmodule"
+  },
+  "/Users/agent/.hermes/profiles/geist7/work/Geist7/Sources/VCard/ContentLineParser.swift" : {
+    "const-values" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCard-t.build/Objects-normal/arm64/ContentLineParser.swiftconstvalues",
+    "dependencies" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCard-t.build/Objects-normal/arm64/ContentLineParser.d",
+    "diagnostics" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCard-t.build/Objects-normal/arm64/ContentLineParser.dia",
+    "index-unit-output-path" : "/VCard.build/Debug/VCard-t.build/Objects-normal/arm64/ContentLineParser.o",
+    "llvm-bc" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCard-t.build/Objects-normal/arm64/ContentLineParser.bc",
+    "object" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCard-t.build/Objects-normal/arm64/ContentLineParser.o",
+    "swift-dependencies" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCard-t.build/Objects-normal/arm64/ContentLineParser.swiftdeps",
+    "swiftmodule" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCard-t.build/Objects-normal/arm64/ContentLineParser~partial.swiftmodule"
+  },
+  "/Users/agent/.hermes/profiles/geist7/work/Geist7/Sources/VCard/ContentLineSerializer.swift" : {
+    "const-values" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCard-t.build/Objects-normal/arm64/ContentLineSerializer.swiftconstvalues",
+    "dependencies" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCard-t.build/Objects-normal/arm64/ContentLineSerializer.d",
+    "diagnostics" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCard-t.build/Objects-normal/arm64/ContentLineSerializer.dia",
+    "index-unit-output-path" : "/VCard.build/Debug/VCard-t.build/Objects-normal/arm64/ContentLineSerializer.o",
+    "llvm-bc" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCard-t.build/Objects-normal/arm64/ContentLineSerializer.bc",
+    "object" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCard-t.build/Objects-normal/arm64/ContentLineSerializer.o",
+    "swift-dependencies" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCard-t.build/Objects-normal/arm64/ContentLineSerializer.swiftdeps",
+    "swiftmodule" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCard-t.build/Objects-normal/arm64/ContentLineSerializer~partial.swiftmodule"
+  },
+  "/Users/agent/.hermes/profiles/geist7/work/Geist7/Sources/VCard/Property.swift" : {
+    "const-values" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCard-t.build/Objects-normal/arm64/Property.swiftconstvalues",
+    "dependencies" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCard-t.build/Objects-normal/arm64/Property.d",
+    "diagnostics" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCard-t.build/Objects-normal/arm64/Property.dia",
+    "index-unit-output-path" : "/VCard.build/Debug/VCard-t.build/Objects-normal/arm64/Property.o",
+    "llvm-bc" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCard-t.build/Objects-normal/arm64/Property.bc",
+    "object" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCard-t.build/Objects-normal/arm64/Property.o",
+    "swift-dependencies" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCard-t.build/Objects-normal/arm64/Property.swiftdeps",
+    "swiftmodule" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCard-t.build/Objects-normal/arm64/Property~partial.swiftmodule"
+  },
+  "/Users/agent/.hermes/profiles/geist7/work/Geist7/Sources/VCard/StructuredValues.swift" : {
+    "const-values" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCard-t.build/Objects-normal/arm64/StructuredValues.swiftconstvalues",
+    "dependencies" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCard-t.build/Objects-normal/arm64/StructuredValues.d",
+    "diagnostics" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCard-t.build/Objects-normal/arm64/StructuredValues.dia",
+    "index-unit-output-path" : "/VCard.build/Debug/VCard-t.build/Objects-normal/arm64/StructuredValues.o",
+    "llvm-bc" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCard-t.build/Objects-normal/arm64/StructuredValues.bc",
+    "object" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCard-t.build/Objects-normal/arm64/StructuredValues.o",
+    "swift-dependencies" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCard-t.build/Objects-normal/arm64/StructuredValues.swiftdeps",
+    "swiftmodule" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCard-t.build/Objects-normal/arm64/StructuredValues~partial.swiftmodule"
+  },
+  "/Users/agent/.hermes/profiles/geist7/work/Geist7/Sources/VCard/VCard.swift" : {
+    "const-values" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCard-t.build/Objects-normal/arm64/VCard.swiftconstvalues",
+    "dependencies" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCard-t.build/Objects-normal/arm64/VCard.d",
+    "diagnostics" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCard-t.build/Objects-normal/arm64/VCard.dia",
+    "index-unit-output-path" : "/VCard.build/Debug/VCard-t.build/Objects-normal/arm64/VCard.o",
+    "llvm-bc" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCard-t.build/Objects-normal/arm64/VCard.bc",
+    "object" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCard-t.build/Objects-normal/arm64/VCard.o",
+    "swift-dependencies" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCard-t.build/Objects-normal/arm64/VCard.swiftdeps",
+    "swiftmodule" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCard-t.build/Objects-normal/arm64/VCard~partial.swiftmodule"
+  },
+  "/Users/agent/.hermes/profiles/geist7/work/Geist7/Sources/VCard/VCardVersion.swift" : {
+    "const-values" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCard-t.build/Objects-normal/arm64/VCardVersion.swiftconstvalues",
+    "dependencies" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCard-t.build/Objects-normal/arm64/VCardVersion.d",
+    "diagnostics" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCard-t.build/Objects-normal/arm64/VCardVersion.dia",
+    "index-unit-output-path" : "/VCard.build/Debug/VCard-t.build/Objects-normal/arm64/VCardVersion.o",
+    "llvm-bc" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCard-t.build/Objects-normal/arm64/VCardVersion.bc",
+    "object" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCard-t.build/Objects-normal/arm64/VCardVersion.o",
+    "swift-dependencies" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCard-t.build/Objects-normal/arm64/VCardVersion.swiftdeps",
+    "swiftmodule" : "/Users/agent/.hermes/profiles/geist7/work/Geist7/.build/out/Intermediates.noindex/VCard.build/Debug/VCard-t.build/Objects-normal/arm64/VCardVersion~partial.swiftmodule"
+  }
+}

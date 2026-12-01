@@ -108,19 +108,15 @@ public struct Address: Sendable, Equatable {
 
 /// Splits `s` on the first `maxParts - 1` occurrences of `separator`,
 /// keeping the remainder (including any further separators) as the final
-/// part. Always returns exactly `maxParts` parts.
+/// part. Returns `maxParts` parts when there are at least `maxParts - 1`
+/// separators, and fewer when there are not.
 private func splitFirst(_ s: String, on separator: Character, maxParts: Int) -> [String] {
     var parts: [String] = []
     var rest = s
     while parts.count < maxParts - 1 {
-        if let index = rest.firstIndex(of: separator) {
-            parts.append(String(rest[..<index]))
-            rest = String(rest[rest.index(after: index)...])
-        } else {
-            parts.append(rest)
-            rest = ""
-            break
-        }
+        guard let index = rest.firstIndex(of: separator) else { break }
+        parts.append(String(rest[..<index]))
+        rest = String(rest[rest.index(after: index)...])
     }
     parts.append(rest)
     return parts
