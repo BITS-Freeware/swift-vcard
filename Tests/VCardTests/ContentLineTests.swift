@@ -160,10 +160,11 @@ final class ContentLineTests: XCTestCase {
         // Re-parse and confirm the value is intact.
         let reparsed = try! parser.parse(out, version: .v4_0)
         XCTAssertEqual(reparsed[0].value, value)
-        // Every physical line is at most 75 octets (CRLF line breaks).
-        for physical in out.components(separatedBy: "\n") {
-            let line = physical.hasSuffix("\r") ? String(physical.dropLast()) : physical
-            XCTAssertLessThanOrEqual(line.utf8.count, 75)
+        // Every physical line is at most 75 octets. Split on the two-char
+        // CRLF: on Linux, splitting a CRLF string on a lone "\n" does not
+        // break where the "\n" is preceded by "\r" (corelibs-foundation).
+        for physical in out.components(separatedBy: "\r\n") {
+            XCTAssertLessThanOrEqual(physical.utf8.count, 75)
         }
     }
 
