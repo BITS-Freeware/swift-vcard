@@ -66,6 +66,26 @@ public struct VCard: Sendable, Equatable {
         return ContentLineSerializer().serialize(lines, version: target)
     }
 
+    /// Serializes to jCard (RFC 7095) JSON.
+    public func serializeJCard() -> String {
+        JCardSerializer.serialize(self)
+    }
+
+    /// Parses jCard (RFC 7095) JSON into a new `VCard`.
+    public static func parseJCard(_ json: String) throws -> VCard {
+        try JCardParser.parse(json)
+    }
+
+    /// Serializes to xCard (RFC 6351) XML.
+    public func serializeXCard() -> String {
+        XCardSerializer.serialize(self)
+    }
+
+    /// Parses xCard (RFC 6351) XML into a new `VCard`.
+    public static func parseXCard(_ xml: String) throws -> VCard {
+        try XCardParser.parse(xml)
+    }
+
     /// Finds the version declared by a raw document, if any.
     ///
     /// Scans the raw text line by line (splitting on CR, LF or CRLF) and
