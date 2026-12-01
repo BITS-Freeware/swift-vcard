@@ -8,7 +8,7 @@
 
 ## Needs the Maintainer
 
-- Move to BITS-Freeware (per ROADMAP M7).
+- Nothing.
 
 ## Notes
 
@@ -34,3 +34,4 @@
 - 2026-12-01: M5 validation (decision 0004). Validator + VCard.validate report cardinality (VERSION exactly once, at-most-one props), missing FN (warning) and date-shape (BDAY/ANNIVERSARY/REV/TZ) as errors/warnings. 16 tests, 67 total. CI green (46586130580).
 - 2026-12-01: M6 interop corpus. 24 hand-written exports (Google/Apple/Outlook 4.0+3.0 styles, edge cases) parse, convert (jCard, xCard, 4.0↔3.0) and round-trip. 69 tests total. CI green (46593655610).
 - 2026-12-01: M7 docs + 0.1.0. docs/API.md, CHANGELOG.md, README updated; tag v0.1.0 pushed with CI green (46593900405). Project complete.
+- 2026-12-01: moved to BITS-Freeware.
