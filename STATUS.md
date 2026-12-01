@@ -1,16 +1,24 @@
 # Status
 
-- **Current milestone:** M1 (done, pending CI confirm)
-- **Last done:** M1 content-line layer: parser (unfold, params, groups, escape, 2.1 QP/charset), serializer (fold at 75 octets, escape, QP), 24 tests. M0 CI green.
-- **Next step:** confirm M1 CI green, then start M2 (4.0 model).
+- **Current milestone:** M2 (4.0 model) — starting
+- **Last done:** M1 content-line layer, CI green (run 46546543334).
+- **Next step:** build the 4.0 model (Property, VCard) on top of ContentLine.
 - **Blocked on:** nothing.
 
 ## Needs the Maintainer
 
 - Nothing yet.
 
+## Notes
+
+- Linux (corelibs-foundation) quirk: splitting a CRLF string on a lone "\n"
+  does NOT break where the "\n" is preceded by "\r" (returns 1 element),
+  unlike macOS. Split on the two-char "\r\n" instead. Verified in a Linux
+  container (swift:6.0). Parser splitLines is unaffected (manual char loop).
+
 ## Log
 
 - 2026-11-30: repository set up with README, AGENTS, ROADMAP and STATUS.
-- 2026-11-30: M0 skeleton: Package.swift, VCard placeholder type, skeleton test, scripts/check.sh, CI workflow. CI green.
-- 2026-11-30: M1 content-line layer (ContentLineParser/Serializer, VCardVersion, decision 0001). 24 tests pass.
+- 2026-11-30: M0 skeleton: Package.swift, VCard placeholder, check.sh, CI. CI green.
+- 2026-11-30: M1 content-line layer (parser/serializer, VCardVersion, decision 0001). 24 tests.
+- 2026-11-30: fixed fold test for Linux CRLF split quirk. M1 CI green.
