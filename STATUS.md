@@ -28,4 +28,4 @@
 - 2026-11-30: M0 skeleton: Package.swift, VCard placeholder, check.sh, CI. CI green.
 - 2026-11-30: M1 content-line layer (parser/serializer, VCardVersion, decision 0001). 24 tests.
 - 2026-11-30: fixed fold test for Linux CRLF split quirk. M1 CI green.
-- 2026-11-30: M2 4.0 model: VCard parse/serialize, Property, Name/Address, decision 0002. RFC 6350 7.2.5 + 8 round-trip. 35 tests.
+- 2026-11-30: M2 4.0 model: VCard parse/serialize, Property, Name/Address, decision 0002. RFC 6350 7.2.5 + 8 round-trip. 35 tests. CI green (46554574530).
