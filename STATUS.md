@@ -1,10 +1,12 @@
 # Status
 
-- **Current milestone:** M3 (3.0/2.1 reading, 3.0 writing) — done
-- **Last done:** M3: 3.0 and 2.1 reading (TYPE=PREF→PREF param, base64 PHOTO,
-  AGENT, soft-break, quoted-printable CHARSET), 3.0 writing (PREF param→TYPE label).
-  RFC 2426 examples + 2.1 corpus parse and round-trip. 44 tests.
-- **Next step:** M4 — jCard and xCard.
+- **Current milestone:** M4 (jCard + xCard, both directions) — in progress
+- **Last done:** M4 jCard (RFC 7095) parse + serialize, value types/params
+  preserved (decision 0003). xCard (RFC 6351) serialize + parse via a
+  hand-rolled XML reader (XMLParser delegate dispatch is broken on this
+  toolchain). All RFC 7095 + 6351 examples round-trip through text, jCard
+  and xCard. 51 tests, all green.
+- **Next step:** push M4, verify CI, then M5 (validation).
 - **Blocked on:** nothing.
 
 ## Needs the Maintainer
@@ -31,3 +33,4 @@
 - 2026-11-30: fixed fold test for Linux CRLF split quirk. M1 CI green.
 - 2026-11-30: M2 4.0 model: VCard parse/serialize, Property, Name/Address, decision 0002. RFC 6350 7.2.5 + 8 round-trip. 35 tests. CI green (46554574530).
 - 2026-11-30: M3 3.0/2.1 reading + 3.0 writing: version detection (rawLines char scan), TYPE=PREF↔PREF param, base64 PHOTO, AGENT, soft-break, quoted-printable CHARSET. RFC 2426 + 2.1 corpus round-trip. 44 tests. CI green (46563281679). Also untracked .build/ and added .gitignore.
+- 2026-12-01: M4 jCard + xCard both directions (decision 0003). jCard via JSON; xCard via hand-rolled XML reader (XMLParser delegate dispatch broken on this toolchain). RFC 7095 + 6351 examples round-trip through text, jCard and xCard. 51 tests.
