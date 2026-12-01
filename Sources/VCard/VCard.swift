@@ -86,6 +86,14 @@ public struct VCard: Sendable, Equatable {
         try XCardParser.parse(xml)
     }
 
+    /// Validates this vCard against the RFC 6350 rules the library can check
+    /// statically (cardinality, the recommended `FN` property, and the shape
+    /// of date/time values). Returns one finding per violation; an empty
+    /// array means the card is clean.
+    public func validate() -> [ValidationIssue] {
+        Validator.validate(self)
+    }
+
     /// Finds the version declared by a raw document, if any.
     ///
     /// Scans the raw text line by line (splitting on CR, LF or CRLF) and
