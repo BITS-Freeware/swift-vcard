@@ -1,12 +1,13 @@
 # Status
 
-- **Current milestone:** M5 (validation) — starting
-- **Last done:** M4: jCard (RFC 7095) and xCard (RFC 6351) parse + serialize,
-  both directions, value types/params preserved (decision 0003). xCard parse
-  via a hand-rolled XML reader (XMLParser delegate dispatch is broken on this
-  toolchain). All RFC 7095 + 6351 examples round-trip through text, jCard and
-  xCard. 51 tests. CI green (46583938807).
-- **Next step:** M5 — validation.
+- **Current milestone:** M6 (interop corpus) — starting
+- **Last done:** M5: validation (decision 0004). `Validator.validate` /
+  `VCard.validate` report RFC 6350 violations as warnings/errors: VERSION
+  exactly once + at-most-one properties (error), missing FN (warning), and
+  BDAY/ANNIVERSARY/REV/TZ date-shape (error). 16 tests cover each rule. 67
+  tests total.
+- **Next step:** M6 — interop corpus: 20+ hand-written exports that parse,
+  convert and round-trip.
 - **Blocked on:** nothing.
 
 ## Needs the Maintainer
@@ -34,3 +35,4 @@
 - 2026-11-30: M2 4.0 model: VCard parse/serialize, Property, Name/Address, decision 0002. RFC 6350 7.2.5 + 8 round-trip. 35 tests. CI green (46554574530).
 - 2026-11-30: M3 3.0/2.1 reading + 3.0 writing: version detection (rawLines char scan), TYPE=PREF↔PREF param, base64 PHOTO, AGENT, soft-break, quoted-printable CHARSET. RFC 2426 + 2.1 corpus round-trip. 44 tests. CI green (46563281679). Also untracked .build/ and added .gitignore.
 - 2026-12-01: M4 jCard + xCard both directions (decision 0003). jCard via JSON; xCard via hand-rolled XML reader (XMLParser delegate dispatch broken on this toolchain). RFC 7095 + 6351 examples round-trip through text, jCard and xCard. 51 tests. CI green (46583938807).
+- 2026-12-01: M5 validation (decision 0004). Validator + VCard.validate report cardinality (VERSION exactly once, at-most-one props), missing FN (warning) and date-shape (BDAY/ANNIVERSARY/REV/TZ) as errors/warnings. 16 tests, 67 total.
