@@ -1,0 +1,11 @@
+Target dependency graph (4 targets)
+Target 'AllIncludingTests' in project 'Aggregate'
+➜ Explicit dependency on target 'VCardTests-product' in project 'VCard'
+➜ Dependency on target 'VCardTests-product' in project 'VCard' via transitive dependency through 'VCardTests-test-runner'
+➜ Explicit dependency on target 'VCard-product' in project 'VCard'
+➜ Explicit dependency on target 'VCard' in project 'VCard'
+Target 'VCard-product' in project 'VCard'
+➜ Explicit dependency on target 'VCard' in project 'VCard'
+Target 'VCardTests-product' in project 'VCard'
+➜ Explicit dependency on target 'VCard' in project 'VCard'
+Target 'VCard' in project 'VCard' (no dependencies)
