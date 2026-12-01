@@ -30,4 +30,4 @@
 - 2026-11-30: M1 content-line layer (parser/serializer, VCardVersion, decision 0001). 24 tests.
 - 2026-11-30: fixed fold test for Linux CRLF split quirk. M1 CI green.
 - 2026-11-30: M2 4.0 model: VCard parse/serialize, Property, Name/Address, decision 0002. RFC 6350 7.2.5 + 8 round-trip. 35 tests. CI green (46554574530).
-- 2026-11-30: M3 3.0/2.1 reading + 3.0 writing: version detection (rawLines char scan), TYPE=PREF↔PREF param, base64 PHOTO, AGENT, soft-break, quoted-printable CHARSET. RFC 2426 + 2.1 corpus round-trip. 44 tests.
+- 2026-11-30: M3 3.0/2.1 reading + 3.0 writing: version detection (rawLines char scan), TYPE=PREF↔PREF param, base64 PHOTO, AGENT, soft-break, quoted-printable CHARSET. RFC 2426 + 2.1 corpus round-trip. 44 tests. CI green (46563281679). Also untracked .build/ and added .gitignore.
