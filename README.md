@@ -1,5 +1,28 @@
 # swift-vcard
 
-A vCard parser and serializer for Swift (vCard 4.0, RFC 6350, plus reading 3.0 and 2.1), with `jCard` (RFC 7095) and `xCard` (RFC 6351). Works on macOS, iOS and Linux.
+A dependency-free vCard parser and serializer for Swift. Reads vCard 4.0
+(RFC 6350), 3.0 (RFC 2426) and 2.1; writes 4.0 and 3.0. Converts to and from
+jCard (RFC 7095) and xCard (RFC 6351). Works on macOS, iOS and Linux.
 
-Status: early development. See `ROADMAP.md` and `STATUS.md`. License: MIT.
+## Quick start
+
+```swift
+import VCard
+
+let card = try VCard(text: vcardText)   // parse 4.0, 3.0 or 2.1
+let out  = card.serialize()             // re-serialize
+let json = card.serializeJCard()        // jCard (RFC 7095)
+let xml  = card.serializeXCard()        // xCard (RFC 6351)
+let issues = card.validate()            // RFC 6350 conformance checks
+```
+
+See `docs/API.md` for the full API guide and `docs/decisions/` for design
+decisions.
+
+## Requirements
+
+- Swift 4.0+
+- No dependencies
+- macOS, iOS and Linux (Foundation only)
+
+License: MIT.

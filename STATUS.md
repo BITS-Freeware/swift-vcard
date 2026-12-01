@@ -1,10 +1,11 @@
 # Status
 
-- **Current milestone:** M7 (docs + 0.1.0) — starting
+- **Current milestone:** M7 (docs + 0.1.0) — in progress
 - **Last done:** M6: interop corpus. 24 hand-written exports (Google/Apple/
   Outlook 4.0 and 3.0 styles, edge cases) each parse, convert (jCard, xCard,
   4.0↔3.0) and round-trip. 69 tests total.
-- **Next step:** M7 — API guide with examples, CHANGELOG.md, tag v0.1.0.
+- **Next step:** M7 — docs written (docs/API.md, CHANGELOG.md, README);
+  push, then tag v0.1.0 with CI green.
 - **Blocked on:** nothing.
 
 ## Needs the Maintainer
