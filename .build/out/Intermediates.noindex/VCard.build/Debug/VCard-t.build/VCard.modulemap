@@ -1,0 +1,4 @@
+module VCard {
+header "VCard-Swift.h"
+export *
+}
