@@ -44,20 +44,34 @@ public struct VCard: Sendable, Equatable {
     /// Emits `BEGIN:VCARD`, then `VERSION` (from `version`) immediately after
     /// it, then the remaining properties in order, then `END:VCARD`.
     public func serialize() -> String {
+        serialize(version: version)
+    }
+
+    /// Serializes to raw vCard text in the given version, using CRLF breaks.
+    ///
+    /// The `VERSION` property is written as `target`, and version-specific
+    /// parameters are converted: a 4.0 `PREF` parameter becomes a 3.0/2.1
+    /// `TYPE=PREF` label, and a `TYPE=PREF` label becomes a 4.0 `PREF=1`
+    /// parameter. Everything else is written exactly as stored.
+    public func serialize(version target: VCardVersion) -> String {
         var lines: [ContentLine] = []
         lines.append(ContentLine(group: nil, name: "BEGIN", parameters: [], value: "VCARD"))
-        lines.append(ContentLine(group: nil, name: "VERSION", parameters: [], value: version.versionString))
+        lines.append(ContentLine(group: nil, name: "VERSION", parameters: [], value: target.versionString))
         for property in properties where property.name != "VERSION" {
             lines.append(ContentLine(group: property.group, name: property.name,
-                                     parameters: property.parameters, value: property.value))
+                                     parameters: property.parameters.converted(for: target),
+                                     value: property.value))
         }
         lines.append(ContentLine(group: nil, name: "END", parameters: [], value: "VCARD"))
-        return ContentLineSerializer().serialize(lines, version: version)
+        return ContentLineSerializer().serialize(lines, version: target)
     }
 
     /// Finds the version declared by a raw document, if any.
+    ///
+    /// Scans the raw text line by line (splitting on CR, LF or CRLF) and
+    /// returns the first `VERSION` value it recognizes.
     private static func detectVersion(in text: String) -> VCardVersion? {
-        for line in text.split(whereSeparator: { $0 == "\r" || $0 == "\n" }) {
+        for line in rawLines(of: text) {
             let trimmed = line.trimmingCharacters(in: .whitespaces)
             guard trimmed.hasPrefix("VERSION:") else { continue }
             let value = String(trimmed.dropFirst("VERSION:".count))
@@ -65,5 +79,25 @@ public struct VCard: Sendable, Equatable {
             if let v = VCardVersion(versionString: value) { return v }
         }
         return nil
+    }
+
+    /// Splits raw text into lines on CR, LF or CRLF.
+    private static func rawLines(of text: String) -> [String] {
+        var lines: [String] = []
+        var current = ""
+        var sawCR = false
+        for scalar in text.unicodeScalars {
+            switch scalar {
+            case "\r":
+                lines.append(current); current = ""; sawCR = true
+            case "\n":
+                if sawCR { sawCR = false }
+                else { lines.append(current); current = "" }
+            default:
+                current.unicodeScalars.append(scalar); sawCR = false
+            }
+        }
+        if !current.isEmpty { lines.append(current) }
+        return lines
     }
 }

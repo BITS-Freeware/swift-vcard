@@ -1,9 +1,10 @@
 # Status
 
-- **Current milestone:** M2 (4.0 model) — done
-- **Last done:** M2: VCard model (parse/serialize), Property, structured N/ADR.
-  RFC 6350 examples 7.2.5 and 8 (author's vCard) parse and round-trip. 35 tests.
-- **Next step:** M3 — 3.0 and 2.1 reading, 3.0 writing.
+- **Current milestone:** M3 (3.0/2.1 reading, 3.0 writing) — done
+- **Last done:** M3: 3.0 and 2.1 reading (TYPE=PREF→PREF param, base64 PHOTO,
+  AGENT, soft-break, quoted-printable CHARSET), 3.0 writing (PREF param→TYPE label).
+  RFC 2426 examples + 2.1 corpus parse and round-trip. 44 tests.
+- **Next step:** M4 — jCard and xCard.
 - **Blocked on:** nothing.
 
 ## Needs the Maintainer
@@ -29,3 +30,4 @@
 - 2026-11-30: M1 content-line layer (parser/serializer, VCardVersion, decision 0001). 24 tests.
 - 2026-11-30: fixed fold test for Linux CRLF split quirk. M1 CI green.
 - 2026-11-30: M2 4.0 model: VCard parse/serialize, Property, Name/Address, decision 0002. RFC 6350 7.2.5 + 8 round-trip. 35 tests. CI green (46554574530).
+- 2026-11-30: M3 3.0/2.1 reading + 3.0 writing: version detection (rawLines char scan), TYPE=PREF↔PREF param, base64 PHOTO, AGENT, soft-break, quoted-printable CHARSET. RFC 2426 + 2.1 corpus round-trip. 44 tests.
