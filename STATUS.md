@@ -1,16 +1,14 @@
 # Status
 
-- **Current milestone:** M7 (docs + 0.1.0) — in progress
-- **Last done:** M6: interop corpus. 24 hand-written exports (Google/Apple/
-  Outlook 4.0 and 3.0 styles, edge cases) each parse, convert (jCard, xCard,
-  4.0↔3.0) and round-trip. 69 tests total.
-- **Next step:** M7 — docs written (docs/API.md, CHANGELOG.md, README);
-  push, then tag v0.1.0 with CI green.
+- **Current milestone:** DONE — all milestones complete (v0.1.0 tagged)
+- **Last done:** M7: docs + 0.1.0. docs/API.md, CHANGELOG.md, README
+  updated; tag v0.1.0 pushed with CI green (46593900405).
+- **Next step:** none — project complete.
 - **Blocked on:** nothing.
 
 ## Needs the Maintainer
 
-- Nothing yet.
+- Move to BITS-Freeware (per ROADMAP M7).
 
 ## Notes
 
@@ -34,4 +32,5 @@
 - 2026-11-30: M3 3.0/2.1 reading + 3.0 writing: version detection (rawLines char scan), TYPE=PREF↔PREF param, base64 PHOTO, AGENT, soft-break, quoted-printable CHARSET. RFC 2426 + 2.1 corpus round-trip. 44 tests. CI green (46563281679). Also untracked .build/ and added .gitignore.
 - 2026-12-01: M4 jCard + xCard both directions (decision 0003). jCard via JSON; xCard via hand-rolled XML reader (XMLParser delegate dispatch broken on this toolchain). RFC 7095 + 6351 examples round-trip through text, jCard and xCard. 51 tests. CI green (46583938807).
 - 2026-12-01: M5 validation (decision 0004). Validator + VCard.validate report cardinality (VERSION exactly once, at-most-one props), missing FN (warning) and date-shape (BDAY/ANNIVERSARY/REV/TZ) as errors/warnings. 16 tests, 67 total. CI green (46586130580).
-- 2026-12-01: M6 interop corpus. 24 hand-written exports (Google/Apple/Outlook 4.0+3.0 styles, edge cases) parse, convert (jCard, xCard, 4.0↔3.0) and round-trip. 69 tests total.
+- 2026-12-01: M6 interop corpus. 24 hand-written exports (Google/Apple/Outlook 4.0+3.0 styles, edge cases) parse, convert (jCard, xCard, 4.0↔3.0) and round-trip. 69 tests total. CI green (46593655610).
+- 2026-12-01: M7 docs + 0.1.0. docs/API.md, CHANGELOG.md, README updated; tag v0.1.0 pushed with CI green (46593900405). Project complete.
