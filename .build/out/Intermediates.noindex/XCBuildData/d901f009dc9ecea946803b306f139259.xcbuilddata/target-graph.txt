@@ -1,7 +1,0 @@
-Target dependency graph (3 targets)
-Target 'AllExcludingTests' in project 'Aggregate'
-➜ Explicit dependency on target 'VCard-product' in project 'VCard'
-➜ Explicit dependency on target 'VCard' in project 'VCard'
-Target 'VCard-product' in project 'VCard'
-➜ Explicit dependency on target 'VCard' in project 'VCard'
-Target 'VCard' in project 'VCard' (no dependencies)
