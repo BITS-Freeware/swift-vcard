@@ -1,23 +1,14 @@
 import Foundation
 
-/// How a serializer handles text that the target vCard version cannot
-/// represent, such as a `;` in a vCard 2.1 parameter value.
-public enum SerializationMode: Sendable, Equatable {
-    /// Throw `VCardError.unrepresentable`. The default.
-    case strict
-    /// Write the nearest form the version allows, changing the text.
-    case lenient
+/// Thrown by the strict serializers when a card holds text that the target
+/// vCard version cannot represent.
+public enum VCardSerializationError: Error, Equatable {
+    case unrepresentable(String)
 }
 
 /// Serializes content lines back to raw vCard text.
 public struct ContentLineSerializer: Sendable {
-    /// How text that the target version cannot represent is handled.
-    public var mode: SerializationMode
-
-    /// Creates a serializer. The default mode is `.strict`.
-    public init(mode: SerializationMode = .strict) {
-        self.mode = mode
-    }
+    public init() {}
 
     /// Serializes content lines to raw text.
     ///
@@ -31,25 +22,46 @@ public struct ContentLineSerializer: Sendable {
     /// `ENCODING` parameter is added when missing, and `CHARSET=UTF-8` is
     /// added when the value is not US-ASCII and no usable charset was given.
     ///
-    /// A 2.1 parameter value cannot be quoted or escaped, so one holding
-    /// `;`, `:` or a line break cannot be written as it is. In `.strict` mode
-    /// that throws `VCardError.unrepresentable`; in `.lenient` mode each of
-    /// those characters is written as a space (a CR before a LF is dropped).
-    ///
     /// - Parameter lines: the content lines to write.
     /// - Parameter version: the vCard version to write.
     /// - Returns: the raw text using CRLF line breaks.
-    /// - Throws: `VCardError.unrepresentable` in `.strict` mode, as above.
-    public func serialize(_ lines: [ContentLine], version: VCardVersion) throws -> String {
+    public func serialize(_ lines: [ContentLine], version: VCardVersion) -> String {
         var out = ""
         for line in lines {
-            out += try serializeLine(line, version: version)
+            out += serializeLine(line, version: version)
             out += "\r\n"
         }
         return out
     }
 
-    private func serializeLine(_ line: ContentLine, version: VCardVersion) throws -> String {
+    /// Serializes content lines to raw text like `serialize(_:version:)`,
+    /// but throws instead of changing text that `version` cannot represent.
+    ///
+    /// Today that is only a vCard 2.1 parameter value holding `;`, `:` or a
+    /// line break: 2.1 cannot quote or escape one, so `serialize(_:version:)`
+    /// writes those characters as spaces.
+    ///
+    /// - Throws: `VCardSerializationError.unrepresentable`.
+    public func serializeStrict(_ lines: [ContentLine], version: VCardVersion) throws -> String {
+        if version == .v2_1 {
+            for line in lines {
+                for p in line.parameters {
+                    if let value = p.value, value.unicodeScalars.contains(where: Self.isUnrepresentableIn21) {
+                        throw VCardSerializationError.unrepresentable(
+                            "\(line.fullName) parameter \(p.name) has a ';', ':' or line break, "
+                                + "which vCard 2.1 cannot write")
+                    }
+                }
+            }
+        }
+        return serialize(lines, version: version)
+    }
+
+    private static func isUnrepresentableIn21(_ scalar: Unicode.Scalar) -> Bool {
+        scalar == ";" || scalar == ":" || scalar == "\r" || scalar == "\n"
+    }
+
+    private func serializeLine(_ line: ContentLine, version: VCardVersion) -> String {
         var parameters = line.parameters
         let value: String
         if version == .v2_1 {
@@ -61,7 +73,7 @@ public struct ContentLineSerializer: Sendable {
         }
         var head = line.fullName
         if !parameters.isEmpty {
-            head += try parametersString(parameters, version: version, property: line.name)
+            head += parametersString(parameters, version: version)
         }
         if version == .v2_1, parameters.contains(where: ContentLineParser.isQuotedPrintableParameter) {
             return foldQuotedPrintable(head: head + ":", value: value)
@@ -133,7 +145,7 @@ public struct ContentLineSerializer: Sendable {
         return out
     }
 
-    private func parametersString(_ parameters: [Parameter], version: VCardVersion, property: String) throws -> String {
+    private func parametersString(_ parameters: [Parameter], version: VCardVersion) -> String {
         var s = ""
         for p in parameters {
             s += ";"
@@ -150,20 +162,16 @@ public struct ContentLineSerializer: Sendable {
                     s += encoded
                 }
             } else {
-                if mode == .strict, value.unicodeScalars.contains(where: { ";:\r\n".unicodeScalars.contains($0) }) {
-                    throw VCardError.unrepresentable(
-                        "\(property) parameter \(p.name) has a ';', ':' or line break, which vCard 2.1 cannot write")
-                }
                 s += Self.parameterValue21(value)
             }
         }
         return s
     }
 
-    /// A 2.1 parameter value in `.lenient` mode. 2.1 has no way to quote or
-    /// escape one, so a `;` or `:` (which would end the value) and a line
-    /// break (which would end the line) are written as a space; a CR before a
-    /// LF is dropped.
+    /// A 2.1 parameter value. 2.1 has no way to quote or escape one, so a
+    /// `;` or `:` (which would end the value) and a line break (which would
+    /// end the line) are written as a space; a CR before a LF is dropped.
+    /// `serializeStrict` throws instead.
     private static func parameterValue21(_ value: String) -> String {
         var out = String.UnicodeScalarView()
         var scalars = value.unicodeScalars.makeIterator()

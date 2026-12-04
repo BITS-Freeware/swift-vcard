@@ -363,7 +363,7 @@ final class InteropCorpusTests: XCTestCase {
     /// two differences.
     private func roundTripVersion(_ text: String) throws {
         let first = try VCard(text: text)
-        let as30 = try first.serialize(version: .v3_0)
+        let as30 = first.serialize(version: .v3_0)
         let back = try VCard(text: as30)
         assertSameProperties(first.properties, back.properties,
                              normalizeVersion: true)

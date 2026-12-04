@@ -11,7 +11,7 @@ jCard (RFC 7095) and xCard (RFC 6351). Works on macOS, iOS and Linux.
 import VCard
 
 let card = try VCard(text: vcardText)   // parse 4.0, 3.0 or 2.1
-let out  = try card.serialize()         // re-serialize (strict by default)
+let out  = card.serialize()             // re-serialize
 let json = card.serializeJCard()        // jCard (RFC 7095)
 let xml  = card.serializeXCard()        // xCard (RFC 6351)
 let issues = card.validate()            // RFC 6350 conformance checks

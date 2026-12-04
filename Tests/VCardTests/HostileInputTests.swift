@@ -170,12 +170,12 @@ final class HostileInputTests: XCTestCase {
     }
 
     func testParameterSeparatorsCannotBreakA21Line() throws {
-        // 2.1 cannot quote a parameter value, so in lenient mode these
-        // characters must not end the value, the parameter list or the line.
+        // 2.1 cannot quote a parameter value, so these characters must not
+        // end the value, the parameter list or the line.
         for value in ["a;b", "a:b", "a\r\nEMAIL:x", "a\nEMAIL:x"] {
             let line = ContentLine(group: nil, name: "TEL",
                                    parameters: [Parameter(name: "X-P", value: value)], value: "555")
-            let text = try ContentLineSerializer(mode: .lenient).serialize([line], version: .v2_1)
+            let text = ContentLineSerializer().serialize([line], version: .v2_1)
             XCTAssertTrue(text.hasPrefix("TEL;X-P=a "), value)
             let back = try ContentLineParser().parse(text, version: .v2_1)
             XCTAssertEqual(back.map(\.name), ["TEL"], value)
@@ -191,34 +191,33 @@ final class HostileInputTests: XCTestCase {
         }
     }
 
-    func testUnrepresentable21ParameterThrowsInStrictMode() throws {
+    func testStrictSerializationThrowsOnUnrepresentable21Parameter() throws {
         for value in ["a;b", "a:b", "a\r\nEMAIL:x", "a\nEMAIL:x", "a\rb"] {
             let line = ContentLine(group: nil, name: "TEL",
                                    parameters: [Parameter(name: "X-P", value: value)], value: "555")
-            // Strict is the default, for the serializer and for VCard.
-            XCTAssertThrowsError(try ContentLineSerializer().serialize([line], version: .v2_1), value) { error in
-                guard case VCardError.unrepresentable? = error as? VCardError else {
+            XCTAssertThrowsError(try ContentLineSerializer().serializeStrict([line], version: .v2_1), value) { error in
+                guard case VCardSerializationError.unrepresentable? = error as? VCardSerializationError else {
                     return XCTFail("unexpected error \(error)")
                 }
             }
-            let card = VCard(properties: [Property(group: nil, name: "TEL", parameters: [Parameter(name: "X-P", value: value)],
+            let card = VCard(properties: [Property(group: nil, name: "TEL",
+                                                   parameters: [Parameter(name: "X-P", value: value)],
                                                    value: "555")])
-            XCTAssertThrowsError(try card.serialize(version: .v2_1), value)
-            XCTAssertThrowsError(try card.serialize(version: .v2_1, mode: .strict), value)
-            XCTAssertNoThrow(try card.serialize(version: .v2_1, mode: .lenient), value)
-            // 3.0 and 4.0 can quote the value, so neither mode throws there.
+            XCTAssertThrowsError(try card.serializeStrict(version: .v2_1), value)
+            // serialize() still writes it, with spaces, and never throws.
+            XCTAssertTrue(card.serialize(version: .v2_1).contains("TEL;X-P=a "), value)
+            // 3.0 and 4.0 can quote the value, so strict output is the same.
             for version in [VCardVersion.v3_0, .v4_0] {
-                let text = try card.serialize(version: version)
-                if !value.unicodeScalars.contains(where: { $0 == "\r" || $0 == "\n" }) {
-                    XCTAssertEqual(try VCard(text: text).properties.last?.parameters.first?.value, value, value)
-                }
+                XCTAssertEqual(try card.serializeStrict(version: version), card.serialize(version: version), value)
             }
         }
-        // Values 2.1 can write are unaffected by strict mode.
-        let fine = ContentLine(group: nil, name: "TEL",
-                               parameters: [Parameter(name: "TYPE", value: "home,voice")], value: "555")
-        XCTAssertEqual(try ContentLineSerializer().serialize([fine], version: .v2_1),
-                       try ContentLineSerializer(mode: .lenient).serialize([fine], version: .v2_1))
+        // A 2.1 card with nothing unrepresentable writes the same either way.
+        let fine = VCard(properties: [Property(group: nil, name: "VERSION", parameters: [], value: "2.1"),
+                                      Property(group: nil, name: "TEL",
+                                               parameters: [Parameter(name: "TYPE", value: "home,voice")],
+                                               value: "555")])
+        XCTAssertEqual(fine.version, .v2_1)
+        XCTAssertEqual(try fine.serializeStrict(), fine.serialize())
     }
 
     func testNonAsciiParameterValueParses() throws {

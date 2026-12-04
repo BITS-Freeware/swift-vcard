@@ -18,8 +18,9 @@ All notable changes to swift-vcard are listed here.
   non-ASCII values to 2.1 no longer erases them (adds `CHARSET=UTF-8`).
 - Parameter values are escaped with RFC 6868 carets and quoted only when
   needed (`TYPE=home,work` is no longer written as `TYPE="home,work"`).
-  2.1 cannot quote or escape a parameter value, so a `;`, `:` or line break
-  in one no longer breaks the line: see `SerializationMode` below.
+  2.1 cannot quote or escape a parameter value, so there a `;`, `:` or line
+  break in one is written as a space instead of breaking the line (use
+  `serializeStrict` to get an error instead).
 - jCard parser throws on out-of-range integers (including below `Int.min`,
   which Foundation on Linux casts to a wrong value), `true` given as an
   integer, null/non-numeric floats and non-string array members instead of
@@ -48,20 +49,13 @@ All notable changes to swift-vcard are listed here.
 - `maxDepth` parameters on `VCard.parseJCard`, `VCard.parseXCard`,
   `JCardParser.parse` and `XCardParser.parse`.
 - Round-trip and hostile-input tests.
-- `SerializationMode` (`.strict`, the default, and `.lenient`), taken by
-  `VCard.serialize(mode:)`, `VCard.serialize(version:mode:)` and
-  `ContentLineSerializer(mode:)`. It covers text the target version cannot
-  represent: today, a vCard 2.1 parameter value holding `;`, `:` or a line
-  break. Strict throws the new `VCardError.unrepresentable`; lenient writes
-  those characters as spaces.
+- `VCard.serializeStrict()`, `VCard.serializeStrict(version:)` and
+  `ContentLineSerializer.serializeStrict(_:version:)`: like `serialize`, but
+  they throw `VCardSerializationError.unrepresentable` instead of changing
+  text the version cannot represent (today, a 2.1 parameter value holding
+  `;`, `:` or a line break). `serialize` is unchanged and never throws.
 
 ### Changed (behavior)
-
-- **Source break:** `VCard.serialize()`, `VCard.serialize(version:)` and
-  `ContentLineSerializer.serialize(_:version:)` now throw, so callers need
-  `try`. Only 2.1 output can throw (see `SerializationMode`); pass
-  `mode: .lenient` to never throw. `VCardError` gains the
-  `unrepresentable` case, which breaks exhaustive switches over it.
 
 - `VCard(text:)` throws when the text holds more than one card (it used to
   merge them); use `parseAll(text:)`.

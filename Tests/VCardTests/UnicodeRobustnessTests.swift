@@ -31,7 +31,7 @@ final class UnicodeRobustnessTests: XCTestCase {
     func testLongQuotedPrintableValueUsesSoftBreaksAndRoundTrips() throws {
         let value = String(repeating: "caf\u{00E9} \u{1F600} a=b ", count: 20)
         let props = [Property(group: nil, name: "NOTE", parameters: [], value: value)]
-        let text = try VCard(properties: props).serialize(version: .v2_1)
+        let text = VCard(properties: props).serialize(version: .v2_1)
         for line in text.components(separatedBy: "\r\n") {
             XCTAssertLessThanOrEqual(line.utf8.count, 76, line)
             XCTAssertFalse(line.hasPrefix(" "), "white-space fold inside a QP value: \(line)")
@@ -44,7 +44,7 @@ final class UnicodeRobustnessTests: XCTestCase {
         for pad in 60...80 {
             let value = String(repeating: "a", count: pad) + "END:VCARD BEGIN:VCARD tail"
             let props = [Property(group: nil, name: "NOTE", parameters: [], value: value)]
-            let text = try VCard(properties: props).serialize(version: .v4_0)
+            let text = VCard(properties: props).serialize(version: .v4_0)
             let cards = try VCard.parseAll(text: text)
             XCTAssertEqual(cards.count, 1, "pad \(pad)")
             XCTAssertEqual(cards.first?.properties.last?.value, value, "pad \(pad)")
@@ -80,7 +80,7 @@ final class UnicodeRobustnessTests: XCTestCase {
         let jcard = try VCard.parseJCard(card.serializeJCard())
         // Through jCard the comma is escaped; the components are the same.
         XCTAssertEqual(jcard.properties.last?.value, #"Comma\, Inc.; R&D"#)
-        XCTAssertTrue(try card.serialize(version: .v3_0).contains("ORG:Comma, Inc.; R&D"))
+        XCTAssertTrue(card.serialize(version: .v3_0).contains("ORG:Comma, Inc.; R&D"))
     }
 
     func testManyQuotedPrintableSoftBreaksAreLinear() throws {

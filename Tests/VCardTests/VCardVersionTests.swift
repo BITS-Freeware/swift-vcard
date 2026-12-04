@@ -9,7 +9,7 @@ final class VCardVersionTests: XCTestCase {
 
     private func roundTrip(_ text: String) throws {
         let first = try VCard(text: text)
-        let serialized = try first.serialize()
+        let serialized = first.serialize()
         let second = try VCard(text: serialized)
         XCTAssertEqual(first.properties, second.properties,
                        "round-trip changed the property sequence:\\n\\(serialized)")
@@ -146,7 +146,7 @@ final class VCardVersionTests: XCTestCase {
     func testWrite30From40() throws {
         let text = "BEGIN:VCARD\r\nVERSION:4.0\r\nFN:Alice\r\nEMAIL;TYPE=work;PREF=1:alice@example.com\r\nEND:VCARD\r\n"
         let card = try VCard(text: text)
-        let out = try card.serialize(version: .v3_0)
+        let out = card.serialize(version: .v3_0)
         XCTAssertTrue(out.contains("VERSION:3.0"))
         // The PREF parameter became a TYPE label.
         XCTAssertTrue(out.contains("EMAIL;TYPE=work,PREF:alice@example.com"),
@@ -164,7 +164,7 @@ final class VCardVersionTests: XCTestCase {
     func testWrite40From30() throws {
         let text = "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Alice\r\nEMAIL;TYPE=INTERNET,PREF:alice@example.com\r\nEND:VCARD\r\n"
         let card = try VCard(text: text)
-        let out = try card.serialize(version: .v4_0)
+        let out = card.serialize(version: .v4_0)
         XCTAssertTrue(out.contains("VERSION:4.0"))
         XCTAssertTrue(out.contains("EMAIL;TYPE=INTERNET;PREF=1:alice@example.com"),
                       "got: \(out)")
@@ -182,7 +182,7 @@ final class VCardVersionTests: XCTestCase {
     func testWrite30From30() throws {
         let text = "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Alice\r\nEMAIL;TYPE=INTERNET,PREF:alice@example.com\r\nEND:VCARD\r\n"
         let card = try VCard(text: text)
-        let out = try card.serialize(version: .v3_0)
+        let out = card.serialize(version: .v3_0)
         XCTAssertTrue(out.contains("EMAIL;TYPE=INTERNET,PREF:alice@example.com"),
                       "got: \(out)")
     }

@@ -85,7 +85,7 @@ final class PropertyRoundTripTests: XCTestCase {
                 var rng = Rng(state: UInt64(seed))
                 let props = properties(&rng, version: version)
                 let original = card(props, version: version)
-                let text = try original.serialize(version: version)
+                let text = original.serialize(version: version)
                 let parsed = try VCard(text: text)
                 if version == .v2_1 {
                     // 2.1 writing adds ENCODING/CHARSET parameters; compare the data.
@@ -96,7 +96,7 @@ final class PropertyRoundTripTests: XCTestCase {
                     XCTAssertEqual(body(parsed), props, "version \(version) seed \(seed)\n\(text)")
                 }
                 // Stable: writing what was read gives the same bytes.
-                XCTAssertEqual(try parsed.serialize(version: version), text,
+                XCTAssertEqual(parsed.serialize(version: version), text,
                                "unstable output, version \(version) seed \(seed)")
             }
         }
@@ -127,7 +127,7 @@ final class PropertyRoundTripTests: XCTestCase {
                 let props = [Property(group: nil, name: "NOTE",
                                       parameters: [Parameter(name: "X-LABEL", value: value)],
                                       value: "v")]
-                let text = try card(props, version: version).serialize(version: version)
+                let text = card(props, version: version).serialize(version: version)
                 let parsed = try VCard(text: text)
                 XCTAssertEqual(body(parsed), props, "version \(version) seed \(seed)\n\(text)")
             }

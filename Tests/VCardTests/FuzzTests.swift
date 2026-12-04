@@ -76,13 +76,11 @@ final class FuzzTests: XCTestCase {
     private func exercise(_ card: VCard) {
         _ = card.validate()
         for version in [VCardVersion.v2_1, .v3_0, .v4_0] {
-            // Strict mode may refuse a card that 2.1 cannot represent;
-            // lenient mode must always write something.
-            _ = try? card.serialize(version: version)
-            if let text = try? card.serialize(version: version, mode: .lenient) {
-                _ = try? VCard(text: text)
-            } else {
-                XCTFail("lenient serialization threw")
+            let text = card.serialize(version: version)
+            _ = try? VCard(text: text)
+            // The strict form either throws or writes exactly the same text.
+            if let strict = try? card.serializeStrict(version: version) {
+                XCTAssertEqual(strict, text)
             }
         }
         _ = card.serializeJCard()

@@ -41,7 +41,7 @@ final class JCardRoundTripTests: XCTestCase {
     /// jCard -> text -> jCard: the property sequence must be stable.
     private func roundTripJCardFromJSON(_ json: String) throws {
         let first = try VCard.parseJCard(json)
-        let text = try first.serialize()
+        let text = first.serialize()
         let second = try VCard(text: text)
         assertSameProperties(first.properties, second.properties)
     }

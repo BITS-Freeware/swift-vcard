@@ -27,15 +27,15 @@ END:VCARD
 """
 
 let card = try VCard(text: text)        // parse (4.0, 3.0 or 2.1)
-let out  = try card.serialize()         // re-serialize in the source version
-let as30 = try card.serialize(version: .v3_0)  // convert to 3.0 text
+let out  = card.serialize()             // re-serialize in the source version
+let as30 = card.serialize(version: .v3_0)  // convert to 3.0 text
 ```
 
-Serializing is strict by default: if the card holds text the target version
-cannot represent (today only a vCard 2.1 parameter value with `;`, `:` or a
-line break, which 2.1 cannot quote), `serialize` throws
-`VCardError.unrepresentable`. Pass `mode: .lenient` to write those characters
-as spaces instead; it never throws.
+`serialize` never throws. vCard 2.1 cannot quote a parameter value, so if
+one holds `;`, `:` or a line break, `serialize` writes those characters as
+spaces. To get an error instead, call `try card.serializeStrict()` or
+`try card.serializeStrict(version:)`, which throw
+`VCardSerializationError.unrepresentable`.
 
 `VCard(text:)` throws `VCardError` on malformed input. The detected version is
 available as `card.version`.

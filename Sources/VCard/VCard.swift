@@ -96,14 +96,8 @@ public struct VCard: Sendable, Equatable {
     ///
     /// Emits `BEGIN:VCARD`, then `VERSION` (from `version`) immediately after
     /// it, then the remaining properties in order, then `END:VCARD`.
-    ///
-    /// - Parameter mode: how to handle text the version cannot represent
-    ///   (only vCard 2.1 parameter values holding `;`, `:` or a line break).
-    ///   `.strict`, the default, throws; `.lenient` writes those characters
-    ///   as spaces.
-    /// - Throws: `VCardError.unrepresentable` in `.strict` mode.
-    public func serialize(mode: SerializationMode = .strict) throws -> String {
-        try serialize(version: version, mode: mode)
+    public func serialize() -> String {
+        serialize(version: version)
     }
 
     /// Serializes to raw vCard text in the given version, using CRLF breaks.
@@ -112,10 +106,28 @@ public struct VCard: Sendable, Equatable {
     /// parameters are converted: a 4.0 `PREF` parameter becomes a 3.0/2.1
     /// `TYPE=PREF` label, and a `TYPE=PREF` label becomes a 4.0 `PREF=1`
     /// parameter. Everything else is written exactly as stored.
+    public func serialize(version target: VCardVersion) -> String {
+        ContentLineSerializer().serialize(contentLines(version: target), version: target)
+    }
+
+    /// Serializes like `serialize()`, but throws instead of changing text
+    /// that the version cannot represent: today, a vCard 2.1 parameter value
+    /// holding `;`, `:` or a line break, which `serialize()` writes as spaces.
     ///
-    /// - Parameter mode: as for `serialize(mode:)`.
-    /// - Throws: `VCardError.unrepresentable` in `.strict` mode.
-    public func serialize(version target: VCardVersion, mode: SerializationMode = .strict) throws -> String {
+    /// - Throws: `VCardSerializationError.unrepresentable`.
+    public func serializeStrict() throws -> String {
+        try serializeStrict(version: version)
+    }
+
+    /// Serializes like `serialize(version:)`, but throws instead of changing
+    /// text that `target` cannot represent (see `serializeStrict()`).
+    ///
+    /// - Throws: `VCardSerializationError.unrepresentable`.
+    public func serializeStrict(version target: VCardVersion) throws -> String {
+        try ContentLineSerializer().serializeStrict(contentLines(version: target), version: target)
+    }
+
+    private func contentLines(version target: VCardVersion) -> [ContentLine] {
         var lines: [ContentLine] = []
         lines.append(ContentLine(group: nil, name: "BEGIN", parameters: [], value: "VCARD"))
         lines.append(ContentLine(group: nil, name: "VERSION", parameters: [], value: target.versionString))
@@ -125,7 +137,7 @@ public struct VCard: Sendable, Equatable {
                                      value: property.value))
         }
         lines.append(ContentLine(group: nil, name: "END", parameters: [], value: "VCARD"))
-        return try ContentLineSerializer(mode: mode).serialize(lines, version: target)
+        return lines
     }
 
     /// Serializes to jCard (RFC 7095) JSON.
