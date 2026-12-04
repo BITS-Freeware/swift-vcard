@@ -42,7 +42,7 @@ final class XCardRoundTripTests: XCTestCase {
     /// xCard -> text -> xCard: the property sequence must be stable.
     private func roundTripXCardFromXML(_ xml: String) throws {
         let first = try VCard.parseXCard(xml)
-        let text = first.serialize()
+        let text = try first.serialize()
         let second = try VCard(text: text)
         assertSameProperties(first.properties, second.properties)
     }

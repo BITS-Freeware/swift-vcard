@@ -130,7 +130,7 @@ final class ContentLineTests: XCTestCase {
     func testRoundTrip30() throws {
         let raw = "FN:Doe, John\r\nTEL;TYPE=HOME:+15551234567\r\nNOTE:semi;colon\\,comma"
         let lines = try parser.parse(raw, version: .v3_0)
-        let out = serializer.serialize(lines, version: .v3_0)
+        let out = try serializer.serialize(lines, version: .v3_0)
         let again = try parser.parse(out, version: .v3_0)
         XCTAssertEqual(lines, again)
     }
@@ -138,7 +138,7 @@ final class ContentLineTests: XCTestCase {
     func testRoundTrip40() throws {
         let raw = "item1.TEL;TYPE=CELL:+15550001111\r\nADR;PREF=1:123 Main St\\, Springfield\\; IL\\; 62704"
         let lines = try parser.parse(raw, version: .v4_0)
-        let out = serializer.serialize(lines, version: .v4_0)
+        let out = try serializer.serialize(lines, version: .v4_0)
         let again = try parser.parse(out, version: .v4_0)
         XCTAssertEqual(lines, again)
     }
@@ -146,17 +146,17 @@ final class ContentLineTests: XCTestCase {
     func testRoundTrip21() throws {
         let raw = "FN;ENCODING=QUOTED-PRINTABLE;CHARSET=ISO-8859-1:Joa=E7n\r\nTEL;TYPE=HOME:+15551234567"
         let lines = try parser.parse(raw, version: .v2_1)
-        let out = serializer.serialize(lines, version: .v2_1)
+        let out = try serializer.serialize(lines, version: .v2_1)
         let again = try parser.parse(out, version: .v2_1)
         XCTAssertEqual(lines, again)
     }
 
     // MARK: - Folding
 
-    func testFoldLongLine() {
+    func testFoldLongLine() throws {
         let value = String(repeating: "a", count: 200)
         let line = ContentLine(group: nil, name: "NOTE", parameters: [], value: value)
-        let out = serializer.serialize([line], version: .v4_0)
+        let out = try serializer.serialize([line], version: .v4_0)
         // Re-parse and confirm the value is intact.
         let reparsed = try! parser.parse(out, version: .v4_0)
         XCTAssertEqual(reparsed[0].value, value)
@@ -172,7 +172,7 @@ final class ContentLineTests: XCTestCase {
         // 80 é characters: 160 octets, forces folding across multi-byte chars.
         let value = String(repeating: "\u{00E9}", count: 80)
         let line = ContentLine(group: nil, name: "NOTE", parameters: [], value: value)
-        let out = serializer.serialize([line], version: .v4_0)
+        let out = try serializer.serialize([line], version: .v4_0)
         let reparsed = try parser.parse(out, version: .v4_0)
         XCTAssertEqual(reparsed[0].value, value)
     }

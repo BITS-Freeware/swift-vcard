@@ -11,7 +11,7 @@ final class VCardRoundTripTests: XCTestCase {
 
     private func roundTrip(_ text: String) throws {
         let first = try VCard(text: text)
-        let serialized = first.serialize()
+        let serialized = try first.serialize()
         let second = try VCard(text: serialized)
         XCTAssertEqual(first.properties, second.properties,
                        "round-trip changed the property sequence:\n\(serialized)")
@@ -72,7 +72,7 @@ final class VCardRoundTripTests: XCTestCase {
         XCTAssertFalse(names.contains("BEGIN"))
         XCTAssertFalse(names.contains("END"))
         XCTAssertTrue(names.contains("VERSION"))
-        let out = card.serialize()
+        let out = try card.serialize()
         XCTAssertTrue(out.hasPrefix("BEGIN:VCARD\r\nVERSION:4.0\r\n"))
         XCTAssertTrue(out.hasSuffix("END:VCARD\r\n"))
     }
@@ -81,7 +81,7 @@ final class VCardRoundTripTests: XCTestCase {
     func testVersionDefault() throws {
         let card = try VCard(text: "BEGIN:VCARD\r\nFN:A\r\nEND:VCARD\r\n")
         XCTAssertEqual(card.version, .v4_0)
-        let out = card.serialize()
+        let out = try card.serialize()
         XCTAssertTrue(out.contains("VERSION:4.0"))
     }
 

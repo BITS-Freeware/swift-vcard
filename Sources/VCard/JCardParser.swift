@@ -299,7 +299,11 @@ public enum JCardParser {
     }
 }
 
-/// Errors thrown by the jCard and xCard parsers.
+/// Errors thrown by the jCard and xCard parsers and by the serializers.
 public enum VCardError: Error, Equatable {
+    /// The input is not well-formed jCard or xCard.
     case invalidFormat(String)
+    /// The card holds text that the target version cannot represent, and
+    /// the serializer is in `.strict` mode.
+    case unrepresentable(String)
 }

@@ -126,12 +126,12 @@ final class HostileInputTests: XCTestCase {
 
     func testPlainAsciiValueIsWrittenWithoutEncoding() throws {
         let vcard = try VCard(text: "BEGIN:VCARD\r\nVERSION:2.1\r\nFN:Jane Doe\r\nEND:VCARD\r\n")
-        XCTAssertTrue(vcard.serialize().contains("FN:Jane Doe\r\n"))
+        XCTAssertTrue(try vcard.serialize().contains("FN:Jane Doe\r\n"))
     }
 
     func testNonAsciiValueSurvivesWritingTo21WithoutCharset() throws {
         let vcard = try VCard(text: "BEGIN:VCARD\r\nVERSION:4.0\r\nFN:José Müller\r\nEND:VCARD\r\n")
-        let out = vcard.serialize(version: .v2_1)
+        let out = try vcard.serialize(version: .v2_1)
         XCTAssertFalse(out.contains("FN:\r\n"), out)
         let back = try VCard(text: out)
         XCTAssertEqual(back.properties.last?.value, "José Müller")
@@ -140,7 +140,7 @@ final class HostileInputTests: XCTestCase {
     func testNonAsciiWith21AsciiCharsetStillSurvives() throws {
         let line = ContentLine(group: nil, name: "FN",
                                parameters: [Parameter(name: "CHARSET", value: "US-ASCII")], value: "Müller")
-        let text = ContentLineSerializer().serialize([line], version: .v2_1)
+        let text = try ContentLineSerializer().serialize([line], version: .v2_1)
         let back = try ContentLineParser().parse(text, version: .v2_1)
         XCTAssertEqual(back.first?.value, "Müller")
     }
@@ -152,7 +152,7 @@ final class HostileInputTests: XCTestCase {
                          parameters: [Parameter(name: "LABEL", value: "say \"hi\"; ok\nline2^"),
                                       Parameter(name: "TYPE", value: "home")],
                          value: ";;a;b;c;d;e")
-        let out = VCard(properties: [p]).serialize()
+        let out = try VCard(properties: [p]).serialize()
         let back = try VCard(text: out)
         XCTAssertEqual(back.properties.last?.parameters, p.parameters)
     }
@@ -160,22 +160,23 @@ final class HostileInputTests: XCTestCase {
     func testSimpleParametersAreNotQuoted() {
         let p = Property(group: nil, name: "TEL",
                          parameters: [Parameter(name: "TYPE", value: "home,voice")], value: "555")
-        XCTAssertTrue(VCard(properties: [p]).serialize().contains("TEL;TYPE=home,voice:555"))
+        XCTAssertTrue(try VCard(properties: [p]).serialize().contains("TEL;TYPE=home,voice:555"))
     }
 
     func testParameterWithColonOrSemicolonIsQuoted() {
         let p = Property(group: nil, name: "X-A",
                          parameters: [Parameter(name: "P", value: "a:b;c")], value: "v")
-        XCTAssertTrue(VCard(properties: [p]).serialize().contains("X-A;P=\"a:b;c\":v"))
+        XCTAssertTrue(try VCard(properties: [p]).serialize().contains("X-A;P=\"a:b;c\":v"))
     }
 
     func testParameterSeparatorsCannotBreakA21Line() throws {
-        // 2.1 cannot quote a parameter value, so these characters must not
-        // end the value, the parameter list or the line.
+        // 2.1 cannot quote a parameter value, so in lenient mode these
+        // characters must not end the value, the parameter list or the line.
         for value in ["a;b", "a:b", "a\r\nEMAIL:x", "a\nEMAIL:x"] {
             let line = ContentLine(group: nil, name: "TEL",
                                    parameters: [Parameter(name: "X-P", value: value)], value: "555")
-            let text = ContentLineSerializer().serialize([line], version: .v2_1)
+            let text = try ContentLineSerializer(mode: .lenient).serialize([line], version: .v2_1)
+            XCTAssertTrue(text.hasPrefix("TEL;X-P=a "), value)
             let back = try ContentLineParser().parse(text, version: .v2_1)
             XCTAssertEqual(back.map(\.name), ["TEL"], value)
             XCTAssertEqual(back.first?.parameters.map(\.name), ["X-P"], value)
@@ -184,10 +185,40 @@ final class HostileInputTests: XCTestCase {
         for value in ["a\"b", "a,b", "a^b"] {
             let line = ContentLine(group: nil, name: "TEL",
                                    parameters: [Parameter(name: "X-P", value: value)], value: "555")
-            let text = ContentLineSerializer().serialize([line], version: .v2_1)
+            let text = try ContentLineSerializer().serialize([line], version: .v2_1)
             let back = try ContentLineParser().parse(text, version: .v2_1)
             XCTAssertEqual(back.first?.parameters, [Parameter(name: "X-P", value: value)], value)
         }
+    }
+
+    func testUnrepresentable21ParameterThrowsInStrictMode() throws {
+        for value in ["a;b", "a:b", "a\r\nEMAIL:x", "a\nEMAIL:x", "a\rb"] {
+            let line = ContentLine(group: nil, name: "TEL",
+                                   parameters: [Parameter(name: "X-P", value: value)], value: "555")
+            // Strict is the default, for the serializer and for VCard.
+            XCTAssertThrowsError(try ContentLineSerializer().serialize([line], version: .v2_1), value) { error in
+                guard case VCardError.unrepresentable? = error as? VCardError else {
+                    return XCTFail("unexpected error \(error)")
+                }
+            }
+            let card = VCard(properties: [Property(group: nil, name: "TEL", parameters: [Parameter(name: "X-P", value: value)],
+                                                   value: "555")])
+            XCTAssertThrowsError(try card.serialize(version: .v2_1), value)
+            XCTAssertThrowsError(try card.serialize(version: .v2_1, mode: .strict), value)
+            XCTAssertNoThrow(try card.serialize(version: .v2_1, mode: .lenient), value)
+            // 3.0 and 4.0 can quote the value, so neither mode throws there.
+            for version in [VCardVersion.v3_0, .v4_0] {
+                let text = try card.serialize(version: version)
+                if !value.unicodeScalars.contains(where: { $0 == "\r" || $0 == "\n" }) {
+                    XCTAssertEqual(try VCard(text: text).properties.last?.parameters.first?.value, value, value)
+                }
+            }
+        }
+        // Values 2.1 can write are unaffected by strict mode.
+        let fine = ContentLine(group: nil, name: "TEL",
+                               parameters: [Parameter(name: "TYPE", value: "home,voice")], value: "555")
+        XCTAssertEqual(try ContentLineSerializer().serialize([fine], version: .v2_1),
+                       try ContentLineSerializer(mode: .lenient).serialize([fine], version: .v2_1))
     }
 
     func testNonAsciiParameterValueParses() throws {
@@ -215,7 +246,7 @@ final class HostileInputTests: XCTestCase {
     func testLongGraphemeClusterFoldsAndRoundTrips() throws {
         let cluster = "e" + String(repeating: "\u{0301}", count: 60)
         let vcard = VCard(properties: [Property(group: nil, name: "NOTE", parameters: [], value: cluster)])
-        let out = vcard.serialize()
+        let out = try vcard.serialize()
         for line in out.components(separatedBy: "\r\n") {
             XCTAssertLessThanOrEqual(line.utf8.count, 75)
         }
