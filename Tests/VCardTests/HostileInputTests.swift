@@ -108,6 +108,16 @@ final class HostileInputTests: XCTestCase {
         XCTAssertEqual(vcard.properties.last?.value, "ab=")
     }
 
+    func testQuotedPrintableInsideAnotherParameterIsNotASoftBreak() throws {
+        for param in ["X-INFO=notQUOTED-PRINTABLE", "TYPE=QUOTED-PRINTABLE-LOOKALIKE", "X-QUOTED-PRINTABLE"] {
+            let text = "BEGIN:VCARD\r\nVERSION:2.1\r\nNOTE;\(param):ends=\r\nFN:Alice\r\nEND:VCARD\r\n"
+            let values = try VCard(text: text).properties.filter { $0.name != "VERSION" }.map(\.value)
+            XCTAssertEqual(values, ["ends=", "Alice"], param)
+        }
+        let bare = "BEGIN:VCARD\r\nVERSION:2.1\r\nNOTE;QUOTED-PRINTABLE:a=\r\nb\r\nEND:VCARD\r\n"
+        XCTAssertEqual(try VCard(text: bare).properties.last?.value, "ab")
+    }
+
     func testPlainValueIsNotQuotedPrintableDecoded() throws {
         let vcard = try VCard(text: "BEGIN:VCARD\r\nVERSION:2.1\r\nFN:A=41B\r\nEND:VCARD\r\n")
         XCTAssertEqual(vcard.properties.last?.value, "A=41B")

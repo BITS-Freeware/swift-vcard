@@ -244,10 +244,13 @@ public struct ContentLineParser: Sendable {
     /// the 2.1 quoted-printable encoding, as `ENCODING=QUOTED-PRINTABLE` or
     /// the bare `QUOTED-PRINTABLE` parameter. Only such lines use `=` soft
     /// line breaks.
+    /// The parameters are parsed as they are for decoding, so a parameter
+    /// value or name that merely contains the text does not count.
     static func isQuotedPrintableLine(_ line: String) -> Bool {
-        guard let colon = line.firstIndex(of: ":") else { return false }
-        let head = line[..<colon].uppercased()
-        return head.contains("QUOTED-PRINTABLE")
+        guard let colon = line.unicodeScalars.firstIndex(of: ":") else { return false }
+        let head = String(line.unicodeScalars[..<colon])
+        return ContentLineParser().parsePropertyPart(head, version: .v2_1).2
+            .contains(where: isQuotedPrintableParameter)
     }
 
     static func isQuotedPrintableParameter(_ parameter: Parameter) -> Bool {
