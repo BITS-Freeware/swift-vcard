@@ -58,7 +58,7 @@ public enum XCardParser {
         if let value = attributes["value"], !value.isEmpty {
             parameters.append(Parameter(name: "VALUE", value: value))
         }
-        for (key, value) in attributes {
+        for (key, value) in attributes.sorted(by: { $0.key < $1.key }) {
             if key == "type" || key == "pref" || key == "value" { continue }
             parameters.append(Parameter(name: key.uppercased(), value: value))
         }
@@ -124,13 +124,15 @@ private struct XMLElement {
 /// comments, processing instructions, and character references in text.
 /// It does not handle DTDs, CDATA, or namespaces beyond skipping them.
 private struct XMLReader {
-    let chars: [Character]
+    /// Unicode scalars, not characters: a markup character followed by a
+    /// combining mark is still that markup character.
+    let chars: [Unicode.Scalar]
     let maxDepth: Int
     var pos = 0
     var depth = 0
 
     init(_ s: String, maxDepth: Int) {
-        self.chars = Array(s)
+        self.chars = Array(s.unicodeScalars)
         self.maxDepth = maxDepth
     }
 
@@ -147,7 +149,7 @@ private struct XMLReader {
     private mutating func skipProlog() {
         while pos < chars.count {
             let c = chars[pos]
-            if c.isWhitespace { pos += 1; continue }
+            if Self.isSpace(c) { pos += 1; continue }
             if hasPrefix("<?") {
                 if let end = findSequence("?>", from: pos) { pos = end + 2; continue }
                 break
@@ -210,7 +212,7 @@ private struct XMLReader {
             // Text content up to the next '<'.
             let start = pos
             while pos < chars.count && chars[pos] != "<" { pos += 1 }
-            text += decodeEntities(String(chars[start..<pos]))
+            text += decodeEntities(Self.string(chars[start..<pos]))
         }
         throw VCardError.invalidFormat("xCard: missing end tag for <\(name)>")
     }
@@ -221,10 +223,10 @@ private struct XMLReader {
         let start = pos
         while pos < chars.count {
             let c = chars[pos]
-            if c == ">" || c == "/" || c == "=" || c.isWhitespace { break }
+            if c == ">" || c == "/" || c == "=" || Self.isSpace(c) { break }
             pos += 1
         }
-        let name = String(chars[start..<pos])
+        let name = Self.string(chars[start..<pos])
         guard !name.isEmpty else {
             throw VCardError.invalidFormat("xCard: empty element name")
         }
@@ -234,15 +236,15 @@ private struct XMLReader {
     private mutating func parseAttributes() throws -> [String: String] {
         var attributes: [String: String] = [:]
         while pos < chars.count {
-            while pos < chars.count && chars[pos].isWhitespace { pos += 1 }
+            while pos < chars.count && Self.isSpace(chars[pos]) { pos += 1 }
             if pos < chars.count && (chars[pos] == ">" || chars[pos] == "/") { break }
             let name = try parseName()
-            while pos < chars.count && chars[pos].isWhitespace { pos += 1 }
+            while pos < chars.count && Self.isSpace(chars[pos]) { pos += 1 }
             guard pos < chars.count, chars[pos] == "=" else {
                 throw VCardError.invalidFormat("xCard: expected '=' after attribute \(name)")
             }
             pos += 1
-            while pos < chars.count && chars[pos].isWhitespace { pos += 1 }
+            while pos < chars.count && Self.isSpace(chars[pos]) { pos += 1 }
             attributes[name] = try parseQuotedValue()
         }
         return attributes
@@ -262,22 +264,32 @@ private struct XMLReader {
         guard pos < chars.count else {
             throw VCardError.invalidFormat("xCard: unterminated attribute value")
         }
-        let value = decodeEntities(String(chars[start..<pos]))
+        let value = decodeEntities(Self.string(chars[start..<pos]))
         pos += 1 // skip closing quote
         return value
     }
 
     // MARK: - Helpers
 
+    private static func isSpace(_ c: Unicode.Scalar) -> Bool {
+        c == " " || c == "\t" || c == "\n" || c == "\r"
+    }
+
+    private static func string(_ scalars: ArraySlice<Unicode.Scalar>) -> String {
+        var view = String.UnicodeScalarView()
+        view.append(contentsOf: scalars)
+        return String(view)
+    }
+
     private func hasPrefix(_ p: String) -> Bool {
-        let pChars = Array(p)
+        let pChars = Array(p.unicodeScalars)
         guard pos + pChars.count <= chars.count else { return false }
         for i in 0..<pChars.count where chars[pos + i] != pChars[i] { return false }
         return true
     }
 
     private func findSequence(_ s: String, from start: Int) -> Int? {
-        let sChars = Array(s)
+        let sChars = Array(s.unicodeScalars)
         var i = start
         while i + sChars.count <= chars.count {
             var ok = true
@@ -288,7 +300,7 @@ private struct XMLReader {
         return nil
     }
 
-    private mutating func expect(_ c: Character) throws {
+    private mutating func expect(_ c: Unicode.Scalar) throws {
         guard pos < chars.count, chars[pos] == c else {
             throw VCardError.invalidFormat("xCard: expected '\(c)'")
         }
@@ -298,24 +310,22 @@ private struct XMLReader {
     // MARK: - Entities
 
     private func decodeEntities(_ s: String) -> String {
-        var out = ""
-        var i = s.startIndex
-        while i < s.endIndex {
-            let c = s[i]
-            if c == "&" {
-                if let semi = s[i...].firstIndex(of: ";") {
-                    let entity = String(s[s.index(after: i)..<semi])
-                    if let decoded = decodeEntity(entity) {
-                        out += decoded
-                        i = s.index(after: semi)
-                        continue
-                    }
+        let scalars = Array(s.unicodeScalars)
+        var out = String.UnicodeScalarView()
+        var i = 0
+        while i < scalars.count {
+            if scalars[i] == "&", let semi = scalars[i...].firstIndex(of: ";") {
+                let entity = Self.string(scalars[(i + 1)..<semi])
+                if let decoded = decodeEntity(entity) {
+                    out.append(contentsOf: decoded.unicodeScalars)
+                    i = semi + 1
+                    continue
                 }
             }
-            out.append(c)
-            i = s.index(after: i)
+            out.append(scalars[i])
+            i += 1
         }
-        return out
+        return String(out)
     }
 
     private func decodeEntity(_ e: String) -> String? {

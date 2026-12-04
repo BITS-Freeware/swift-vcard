@@ -42,7 +42,45 @@ public struct ContentLineSerializer: Sendable {
         if !parameters.isEmpty {
             head += parametersString(parameters, version: version)
         }
+        if version == .v2_1, parameters.contains(where: ContentLineParser.isQuotedPrintableParameter) {
+            return foldQuotedPrintable(head: head + ":", value: value)
+        }
         return fold(head + ":" + value)
+    }
+
+    /// Breaks a quoted-printable line with `=` soft line breaks, never inside
+    /// an `=XX` escape. White-space folding would corrupt such a value,
+    /// because a continuation line is read back without its first white
+    /// space character and a line ending in `=` would be read as a soft
+    /// break. A space that would start a continuation line is written as `=20`.
+    private func foldQuotedPrintable(head: String, value: String) -> String {
+        let limit = 75
+        var out = head
+        var lineLength = head.utf8.count
+        var tokens: [String] = []
+        var rest = Substring(value)
+        while let first = rest.first {
+            if first == "=", rest.count >= 3 {
+                tokens.append(String(rest.prefix(3)))
+                rest = rest.dropFirst(3)
+            } else {
+                tokens.append(String(first))
+                rest = rest.dropFirst()
+            }
+        }
+        for var token in tokens {
+            // Leave room for the "=" that ends a broken line.
+            if lineLength + token.utf8.count > limit - 1 {
+                out += "=\r\n"
+                lineLength = 0
+            }
+            if lineLength == 0, token == " " || token == "\t" {
+                token = token == " " ? "=20" : "=09"
+            }
+            out += token
+            lineLength += token.utf8.count
+        }
+        return out
     }
 
     /// Splits a line longer than 75 octets into folded lines.

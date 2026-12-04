@@ -68,7 +68,9 @@ public struct VCard: Sendable, Equatable {
         var current: [String] = []
         var depth = 0
         for line in rawLines(of: text) {
-            let upper = line.trimmingCharacters(in: .whitespaces).uppercased()
+            // A line that starts with white space continues the line before
+            // it (a fold), so it is never a BEGIN/END marker.
+            let upper = VCard.isFolded(line) ? "" : line.trimmingCharacters(in: .whitespaces).uppercased()
             if upper == "BEGIN:VCARD" {
                 if depth > 0 { current.append(line) }
                 depth += 1
@@ -148,7 +150,7 @@ public struct VCard: Sendable, Equatable {
     /// Scans the raw text line by line (splitting on CR, LF or CRLF) and
     /// returns the first `VERSION` value it recognizes.
     private static func detectVersion(in text: String) -> VCardVersion? {
-        for line in rawLines(of: text) {
+        for line in rawLines(of: text) where !VCard.isFolded(line) {
             let trimmed = line.trimmingCharacters(in: .whitespaces)
             guard trimmed.hasPrefix("VERSION:") else { continue }
             let value = String(trimmed.dropFirst("VERSION:".count))
@@ -156,6 +158,12 @@ public struct VCard: Sendable, Equatable {
             if let v = VCardVersion(versionString: value) { return v }
         }
         return nil
+    }
+
+    /// Whether a raw line is a fold continuation (starts with a space or tab).
+    private static func isFolded(_ line: String) -> Bool {
+        guard let first = line.unicodeScalars.first else { return false }
+        return first == " " || first == "\t"
     }
 
     /// Splits raw text into lines on CR, LF or CRLF.

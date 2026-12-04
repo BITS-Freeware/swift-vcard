@@ -54,18 +54,18 @@ public enum XCardSerializer {
         var parts: [String] = []
         let types = property.types
         if !types.isEmpty {
-            parts.append("type=\"\(escape(types.joined(separator: ",")))\"")
+            parts.append("type=\"\(escapeAttribute(types.joined(separator: ",")))\"")
         }
         if let pref = property.pref {
             parts.append("pref=\"\(pref)\"")
         }
         if let value = property.valueType {
-            parts.append("value=\"\(escape(value))\"")
+            parts.append("value=\"\(escapeAttribute(value))\"")
         }
         for parameter in property.parameters {
             let upper = parameter.name.uppercased()
             if upper == "VALUE" || upper == "TYPE" || upper == "PREF" { continue }
-            parts.append("\(parameter.name.lowercased())=\"\(escape(parameter.value ?? ""))\"")
+            parts.append("\(parameter.name.lowercased())=\"\(escapeAttribute(parameter.value ?? ""))\"")
         }
         return parts.isEmpty ? "" : " " + parts.joined(separator: " ")
     }
@@ -113,8 +113,31 @@ public enum XCardSerializer {
     // MARK: - XML escaping
 
     private static func escape(_ s: String) -> String {
-        s.replacingOccurrences(of: "&", with: "&amp;")
-         .replacingOccurrences(of: "<", with: "&lt;")
-         .replacingOccurrences(of: ">", with: "&gt;")
+        var out = String.UnicodeScalarView()
+        for scalar in s.unicodeScalars {
+            switch scalar {
+            case "&": out.append(contentsOf: "&amp;".unicodeScalars)
+            case "<": out.append(contentsOf: "&lt;".unicodeScalars)
+            case ">": out.append(contentsOf: "&gt;".unicodeScalars)
+            case "\r": out.append(contentsOf: "&#13;".unicodeScalars)
+            default: out.append(scalar)
+            }
+        }
+        return String(out)
+    }
+
+    /// Escapes an attribute value: the text escapes, plus the quote and the
+    /// white space an XML reader would normalize away.
+    private static func escapeAttribute(_ s: String) -> String {
+        var out = String.UnicodeScalarView()
+        for scalar in escape(s).unicodeScalars {
+            switch scalar {
+            case "\"": out.append(contentsOf: "&quot;".unicodeScalars)
+            case "\n": out.append(contentsOf: "&#10;".unicodeScalars)
+            case "\t": out.append(contentsOf: "&#9;".unicodeScalars)
+            default: out.append(scalar)
+            }
+        }
+        return String(out)
     }
 }
