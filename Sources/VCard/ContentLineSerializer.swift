@@ -6,6 +6,16 @@ public struct ContentLineSerializer: Sendable {
 
     /// Serializes content lines to raw text.
     ///
+    /// Values of the structured properties (`N`, `ADR`, `ORG`, `GENDER`,
+    /// `GEO`, `CATEGORIES`, `NICKNAME`) are written as stored, because the
+    /// parser keeps them in escaped form. Every other 3.0/4.0 value is
+    /// escaped here.
+    ///
+    /// For 2.1, a value is quoted-printable encoded when it needs it (or
+    /// already declares `ENCODING=QUOTED-PRINTABLE`); in that case the
+    /// `ENCODING` parameter is added when missing, and `CHARSET=UTF-8` is
+    /// added when the value is not US-ASCII and no usable charset was given.
+    ///
     /// - Parameter lines: the content lines to write.
     /// - Parameter version: the vCard version to write.
     /// - Returns: the raw text using CRLF line breaks.
@@ -19,41 +29,48 @@ public struct ContentLineSerializer: Sendable {
     }
 
     private func serializeLine(_ line: ContentLine, version: VCardVersion) -> String {
-        var head = line.fullName
-        if !line.parameters.isEmpty {
-            head += parametersString(line.parameters, version: version)
+        var parameters = line.parameters
+        let value: String
+        if version == .v2_1 {
+            (value, parameters) = encodeValue21(line.value, parameters: parameters)
+        } else if VCardText.isStructuredProperty(line.name) {
+            value = line.value
+        } else {
+            value = VCardText.escape(line.value)
         }
-        let value = version == .v2_1
-            ? encodeQuotedPrintable(line.value, charset: line.parameters)
-            : escape30(line.value)
+        var head = line.fullName
+        if !parameters.isEmpty {
+            head += parametersString(parameters, version: version)
+        }
         return fold(head + ":" + value)
     }
 
     /// Splits a line longer than 75 octets into folded lines.
     ///
     /// A continuation line begins with a single space. The split is done on
-    /// octet boundaries so multi-byte characters are never broken.
+    /// unicode scalar boundaries, so multi-byte characters are never broken
+    /// and a grapheme cluster longer than the limit can still be folded.
     private func fold(_ line: String) -> String {
         let limit = 75
         var out = ""
-        var current = ""
+        var current = String.UnicodeScalarView()
         var currentOctets = 0
         var first = true
-        for character in line {
-            let octets = character.unicodeScalars.reduce(0) { $0 + $1.utf8.count }
+        for scalar in line.unicodeScalars {
+            let octets = scalar.utf8.count
             // A continuation line starts with one space, so the budget for
             // content is one octet smaller.
             let budget = first ? limit : limit - 1
             if !current.isEmpty, currentOctets + octets > budget {
-                out += current + "\r\n "
-                current = ""
+                out += String(current) + "\r\n "
+                current = String.UnicodeScalarView()
                 currentOctets = 0
                 first = false
             }
-            current.unicodeScalars.append(contentsOf: character.unicodeScalars)
+            current.append(scalar)
             currentOctets += octets
         }
-        if !current.isEmpty { out += current }
+        if !current.isEmpty { out += String(current) }
         return out
     }
 
@@ -61,48 +78,73 @@ public struct ContentLineSerializer: Sendable {
         var s = ""
         for p in parameters {
             s += ";"
-            if let value = p.value {
-                s += p.name + "="
-                if version.quotedParameterValues {
-                    s += "\"" + value + "\""
+            guard let value = p.value else {
+                s += p.name
+                continue
+            }
+            s += p.name + "="
+            if version.quotedParameterValues {
+                let encoded = ParameterEscaping.encode(value)
+                if ParameterEscaping.needsQuotes(value, parameterName: p.name) {
+                    s += "\"" + encoded + "\""
                 } else {
-                    s += value
+                    s += encoded
                 }
             } else {
-                s += p.name
+                s += value
             }
         }
         return s
     }
 
-    /// Adds 3.0/4.0 backslash escapes.
-    private func escape30(_ value: String) -> String {
-        var result = ""
-        for ch in value {
-            switch ch {
-            case "\\": result += "\\\\"
-            case "\n": result += "\\n"
-            case ",": result += "\\,"
-            case ";": result += "\\;"
-            default: result.append(ch)
-            }
+    // MARK: - 2.1 values
+
+    /// Encodes a 2.1 value, returning the text to write and the parameters
+    /// to write with it.
+    private func encodeValue21(_ value: String, parameters: [Parameter]) -> (String, [Parameter]) {
+        var parameters = parameters
+        let declaresOtherEncoding = parameters.contains { p in
+            p.name.uppercased() == "ENCODING" && !Self.isQuotedPrintable(p)
         }
-        return result
+        if declaresOtherEncoding { return (value, parameters) }
+        let declaresQP = parameters.contains(where: Self.isQuotedPrintable)
+        let needsQP = value.unicodeScalars.contains { $0.value < 0x20 || $0.value > 0x7E || $0 == "=" }
+            || value.hasSuffix(" ")
+        guard declaresQP || needsQP else { return (value, parameters) }
+
+        var encoding = charsetEncoding(parameters)
+        if value.data(using: encoding) == nil {
+            // The declared charset cannot hold the value: switch to UTF-8.
+            encoding = .utf8
+            parameters.removeAll { $0.name.uppercased() == "CHARSET" }
+            parameters.append(Parameter(name: "CHARSET", value: "UTF-8"))
+        }
+        if !declaresQP {
+            parameters.append(Parameter(name: "ENCODING", value: "QUOTED-PRINTABLE"))
+        }
+        return (quotedPrintable(value, encoding: encoding), parameters)
     }
 
-    /// Encodes a 2.1 value as quoted-printable using its CHARSET parameter.
-    private func encodeQuotedPrintable(_ value: String, charset: [Parameter]) -> String {
-        let encoding = charsetEncoding(charset)
+    private static func isQuotedPrintable(_ parameter: Parameter) -> Bool {
+        ContentLineParser.isQuotedPrintableParameter(parameter)
+    }
+
+    /// Encodes a value as quoted-printable bytes in the given encoding.
+    private func quotedPrintable(_ value: String, encoding: String.Encoding) -> String {
         let bytes = Array(value.data(using: encoding) ?? Data())
         var out = ""
         for b in bytes {
-            if b == 61 { // "="
-                out += "=3D"
-            } else if b >= 33 && b <= 126, b != 61 {
+            if b >= 33 && b <= 126 && b != 61 {
                 out.unicodeScalars.append(UnicodeScalar(b))
+            } else if b == 32 {
+                out += " "
             } else {
                 out += String(format: "=%02X", b)
             }
+        }
+        // A trailing space would be lost on transport: encode it.
+        if out.hasSuffix(" ") {
+            out = String(out.dropLast()) + "=20"
         }
         return out
     }

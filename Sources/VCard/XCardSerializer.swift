@@ -37,6 +37,14 @@ public enum XCardSerializer {
         case .structuredAddress:
             return serializeAddress(name, property: property, attrs: attrs)
         default:
+            if let separator = textListSeparator(of: property) {
+                let parts = VCardText.components(property.value, separator: separator)
+                if parts.count == 1 {
+                    return "<\(name)\(attrs)>\(escape(parts[0]))</\(name)>"
+                }
+                let items = parts.map { "<text>\(escape($0))</text>" }.joined()
+                return "<\(name)\(attrs)>\(items)</\(name)>"
+            }
             let value = ValueFormat.toExtended(property.value, representation: representation)
             return "<\(name)\(attrs)>\(escape(value))</\(name)>"
         }

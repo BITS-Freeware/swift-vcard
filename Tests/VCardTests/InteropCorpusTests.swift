@@ -112,7 +112,7 @@ final class InteropCorpusTests: XCTestCase {
         FN:O'Neil, "The Great"
         N:O'Neil;The Great;;;
         NOTE:Works with; commas, and "quotes"
-        ORG:Comma, Inc.; R&D
+        ORG:Comma\\, Inc.; R&D
         END:VCARD
         """),
 

@@ -77,6 +77,7 @@ public struct ContentLineParser: Sendable {
                 isContinuation = true
             } else {
                 isContinuation = version == .v2_1 && buffer.hasSuffix("=")
+                    && Self.isQuotedPrintableLine(buffer)
             }
             if !hasBuffer {
                 buffer = line
@@ -88,7 +89,7 @@ public struct ContentLineParser: Sendable {
                 if startsWithFold {
                     continuation.unicodeScalars.removeFirst()
                 }
-                if version == .v2_1, buffer.hasSuffix("=") {
+                if version == .v2_1, buffer.hasSuffix("="), Self.isQuotedPrintableLine(buffer) {
                     buffer = String(buffer.dropLast())
                 }
                 buffer += continuation
@@ -116,12 +117,16 @@ public struct ContentLineParser: Sendable {
         // Split the property part into group, name and parameters.
         let (group, name, parameters) = parsePropertyPart(propertyPart, version: version)
 
-        // Unescape / decode the value.
+        // Unescape / decode the value. Structured properties keep their
+        // backslash escapes so the components can be split first.
         let unescaped: String
         if version == .v2_1 {
-            unescaped = decodeQuotedPrintable(valuePart, charset: parameters)
+            let isQP = parameters.contains(where: Self.isQuotedPrintableParameter)
+            unescaped = isQP ? decodeQuotedPrintable(valuePart, charset: parameters) : valuePart
+        } else if VCardText.isStructuredProperty(name) {
+            unescaped = valuePart
         } else {
-            unescaped = unescape30(valuePart)
+            unescaped = VCardText.unescape(valuePart)
         }
 
         return ContentLine(group: group, name: name, parameters: parameters, value: unescaped)
@@ -191,7 +196,7 @@ public struct ContentLineParser: Sendable {
             guard !token.isEmpty else { return }
             if let eq = token.firstIndex(of: "=") {
                 let pname = String(token[..<eq]).uppercased()
-                let pvalue = String(token[part.index(after: eq)...])
+                let pvalue = String(token[token.index(after: eq)...])
                 parameters.append(Parameter(name: pname, value: unquote(pvalue, version: version)))
             } else {
                 parameters.append(Parameter(name: token.uppercased(), value: nil))
@@ -213,43 +218,35 @@ public struct ContentLineParser: Sendable {
         return parameters
     }
 
-    /// Removes surrounding double quotes from a parameter value (3.0/4.0).
+    /// Removes surrounding double quotes from a parameter value (3.0/4.0) and
+    /// decodes RFC 6868 caret escapes.
     private func unquote(_ value: String, version: VCardVersion) -> String {
-        guard version.quotedParameterValues,
-              value.count >= 2,
-              value.hasPrefix("\""), value.hasSuffix("\"") else {
-            return value
+        guard version.quotedParameterValues else { return value }
+        var inner = value
+        if value.count >= 2, value.hasPrefix("\""), value.hasSuffix("\"") {
+            inner = String(value.dropFirst().dropLast())
         }
-        return String(value.dropFirst().dropLast())
+        return ParameterEscaping.decode(inner)
     }
 
     // MARK: - Value decoding
 
-    /// Removes 3.0/4.0 backslash escapes.
-    private func unescape30(_ value: String) -> String {
-        var result = ""
-        var i = value.startIndex
-        while i < value.endIndex {
-            let ch = value[i]
-            if ch == "\\" {
-                let next = value.index(after: i)
-                if next < value.endIndex {
-                    let esc = value[next]
-                    switch esc {
-                    case "n", "N": result.append("\n")
-                    case ",": result.append(",")
-                    case ";": result.append(";")
-                    case "\\": result.append("\\")
-                    default: result.append("\\"); result.append(esc)
-                    }
-                    i = value.index(after: next)
-                    continue
-                }
-            }
-            result.append(ch)
-            i = value.index(after: i)
+    /// Whether a content line (everything before the value is enough) carries
+    /// the 2.1 quoted-printable encoding, as `ENCODING=QUOTED-PRINTABLE` or
+    /// the bare `QUOTED-PRINTABLE` parameter. Only such lines use `=` soft
+    /// line breaks.
+    static func isQuotedPrintableLine(_ line: String) -> Bool {
+        guard let colon = line.firstIndex(of: ":") else { return false }
+        let head = line[..<colon].uppercased()
+        return head.contains("QUOTED-PRINTABLE")
+    }
+
+    static func isQuotedPrintableParameter(_ parameter: Parameter) -> Bool {
+        let name = parameter.name.uppercased()
+        if name == "ENCODING" {
+            return parameter.value?.uppercased() == "QUOTED-PRINTABLE"
         }
-        return result
+        return name == "QUOTED-PRINTABLE" && parameter.value == nil
     }
 
     /// Decodes a 2.1 quoted-printable value using its CHARSET parameter.

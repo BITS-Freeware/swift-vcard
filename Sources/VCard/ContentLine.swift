@@ -3,7 +3,12 @@
 /// `value` is the unescaped value: for 3.0/4.0 text values the backslash
 /// escapes are removed, and for 2.1 quoted-printable values the QP encoding
 /// is decoded and the bytes are decoded with the CHARSET parameter
-/// (US-ASCII when the parameter is absent).
+/// (US-ASCII when the parameter is absent). 2.1 values are only decoded when
+/// `ENCODING=QUOTED-PRINTABLE` is declared.
+///
+/// The multi-component properties (`N`, `ADR`, `ORG`, `GENDER`, `GEO`,
+/// `CATEGORIES`, `NICKNAME`) are the exception: their value keeps its backslash
+/// escapes so the components can be split on unescaped separators.
 public struct ContentLine: Sendable, Equatable {
     /// The group prefix, if any (for example `item1` in `item1.TEL`).
     public let group: String?

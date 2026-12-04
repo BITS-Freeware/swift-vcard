@@ -108,7 +108,7 @@ final class VCardVersionTests: XCTestCase {
     // 2.1 quoted-printable: a non-ASCII value with CHARSET=ISO-8859-1.
     // é is 0xE9 in ISO-8859-1, encoded as =E9. CHARSET is per-property.
     func testV21QuotedPrintable() throws {
-        let text = "BEGIN:VCARD\r\nVERSION:2.1\r\nFN:Jean-Pierre\r\nNOTE;CHARSET=ISO-8859-1:caf=E9\r\nEND:VCARD\r\n"
+        let text = "BEGIN:VCARD\r\nVERSION:2.1\r\nFN:Jean-Pierre\r\nNOTE;ENCODING=QUOTED-PRINTABLE;CHARSET=ISO-8859-1:caf=E9\r\nEND:VCARD\r\n"
         let card = try VCard(text: text)
         let note = card.properties.first { $0.name == "NOTE" }
         XCTAssertEqual(note?.value, "café")
@@ -118,7 +118,7 @@ final class VCardVersionTests: XCTestCase {
     // 2.1 quoted-printable soft break: a line ending in "=" continues on the
     // next line without a leading space.
     func testV21SoftBreak() throws {
-        let text = "BEGIN:VCARD\r\nVERSION:2.1\r\nFN:Alice Smith\r\nNOTE:hello worl=\r\nd\r\nEND:VCARD\r\n"
+        let text = "BEGIN:VCARD\r\nVERSION:2.1\r\nFN:Alice Smith\r\nNOTE;ENCODING=QUOTED-PRINTABLE:hello worl=\r\nd\r\nEND:VCARD\r\n"
         let card = try VCard(text: text)
         let note = card.properties.first { $0.name == "NOTE" }
         XCTAssertEqual(note?.value, "hello world")
@@ -149,7 +149,7 @@ final class VCardVersionTests: XCTestCase {
         let out = card.serialize(version: .v3_0)
         XCTAssertTrue(out.contains("VERSION:3.0"))
         // The PREF parameter became a TYPE label.
-        XCTAssertTrue(out.contains("EMAIL;TYPE=\"work,PREF\":alice@example.com"),
+        XCTAssertTrue(out.contains("EMAIL;TYPE=work,PREF:alice@example.com"),
                       "got: \(out)")
         // Re-parsing the 3.0 output keeps the same properties and value,
         // with the preference now carried as a TYPE=PREF label.
@@ -166,7 +166,7 @@ final class VCardVersionTests: XCTestCase {
         let card = try VCard(text: text)
         let out = card.serialize(version: .v4_0)
         XCTAssertTrue(out.contains("VERSION:4.0"))
-        XCTAssertTrue(out.contains("EMAIL;TYPE=\"INTERNET\";PREF=\"1\":alice@example.com"),
+        XCTAssertTrue(out.contains("EMAIL;TYPE=INTERNET;PREF=1:alice@example.com"),
                       "got: \(out)")
         // Re-parsing the 4.0 output keeps the same properties and value,
         // with the preference now carried as a PREF parameter.
@@ -183,7 +183,7 @@ final class VCardVersionTests: XCTestCase {
         let text = "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Alice\r\nEMAIL;TYPE=INTERNET,PREF:alice@example.com\r\nEND:VCARD\r\n"
         let card = try VCard(text: text)
         let out = card.serialize(version: .v3_0)
-        XCTAssertTrue(out.contains("EMAIL;TYPE=\"INTERNET,PREF\":alice@example.com"),
+        XCTAssertTrue(out.contains("EMAIL;TYPE=INTERNET,PREF:alice@example.com"),
                       "got: \(out)")
     }
 }

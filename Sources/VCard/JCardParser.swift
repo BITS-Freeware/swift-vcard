@@ -18,11 +18,20 @@ import Foundation
 ///   basic format and shaped by the value representation.
 
 public enum JCardParser {
+    /// The default limit on how deeply the JSON may nest.
+    public static let defaultMaxDepth = 256
+
     /// Parses a jCard JSON string into a `VCard`.
-    public static func parse(_ json: String) throws -> VCard {
+    ///
+    /// - Parameter maxDepth: the deepest array/object nesting accepted; deeper
+    ///   input throws before it is handed to the JSON reader.
+    /// - Throws: `VCardError.invalidFormat` for malformed or ill-typed jCard
+    ///   (a number that does not fit its type, a non-string text value, ...).
+    public static func parse(_ json: String, maxDepth: Int = defaultMaxDepth) throws -> VCard {
         guard let data = json.data(using: .utf8) else {
             throw VCardError.invalidFormat("jCard is not valid UTF-8")
         }
+        try checkDepth(data, maxDepth: maxDepth)
         guard let root = try JSONSerialization.jsonObject(with: data) as? [Any] else {
             throw VCardError.invalidFormat("jCard root is not an array")
         }
@@ -40,20 +49,48 @@ public enum JCardParser {
             guard let name = array[0] as? String else {
                 throw VCardError.invalidFormat("jCard property name is not a string")
             }
-            let params = array[1] as? [String: Any] ?? [:]
+            guard let params = array[1] as? [String: Any] else {
+                throw VCardError.invalidFormat("jCard parameters of \(name) are not an object")
+            }
             guard let type = array[2] as? String else {
                 throw VCardError.invalidFormat("jCard property type is not a string")
             }
-            let value = array[3]
-            result.append(parseProperty(name: name, params: params, type: type, value: value))
+            result.append(try parseProperty(name: name, params: params, type: type,
+                                            values: Array(array[3...])))
         }
         return VCard(properties: result)
+    }
+
+    /// Rejects input whose brackets nest deeper than `maxDepth`, without
+    /// recursing. Brackets inside strings do not count.
+    private static func checkDepth(_ data: Data, maxDepth: Int) throws {
+        var depth = 0
+        var inString = false
+        var escaped = false
+        for byte in data {
+            if inString {
+                if escaped { escaped = false }
+                else if byte == 0x5C { escaped = true }
+                else if byte == 0x22 { inString = false }
+                continue
+            }
+            switch byte {
+            case 0x22: inString = true
+            case 0x5B, 0x7B:
+                depth += 1
+                if depth > maxDepth {
+                    throw VCardError.invalidFormat("jCard is nested deeper than \(maxDepth) levels")
+                }
+            case 0x5D, 0x7D: depth -= 1
+            default: break
+            }
+        }
     }
 
     // MARK: - Property
 
     private static func parseProperty(name: String, params: [String: Any],
-                                      type: String, value: Any) -> Property {
+                                      type: String, values: [Any]) throws -> Property {
         let propertyName = name.uppercased()
         var parameters: [Parameter] = []
 
@@ -66,14 +103,13 @@ public enum JCardParser {
         }
         // PREF: a PREF parameter.
         if let pref = params["pref"] {
-            let prefString = pref is String ? (pref as! String) : "\(pref)"
-            parameters.append(Parameter(name: "PREF", value: prefString))
+            parameters.append(Parameter(name: "PREF", value: try parameterString(pref, key: "pref")))
         }
-        // Every other parameter.
-        for (key, value) in params {
-            if key == "type" || key == "pref" { continue }
-            let valueString = value is String ? (value as! String) : "\(value)"
-            parameters.append(Parameter(name: key.uppercased(), value: valueString))
+        // Every other parameter (sorted so the output does not depend on
+        // dictionary order).
+        for key in params.keys.sorted() where key != "type" && key != "pref" {
+            parameters.append(Parameter(name: key.uppercased(),
+                                        value: try parameterString(params[key]!, key: key)))
         }
 
         // VALUE parameter: the exact inverse of the serializer's
@@ -90,7 +126,8 @@ public enum JCardParser {
 
         // Value: convert from extended format back to basic format.
         let representation = representationFor(name: propertyName, typeIdentifier: type)
-        let basicValue = parseValue(value, representation: representation)
+        let basicValue = try parseValue(values, propertyName: propertyName,
+                                        representation: representation)
         return Property(group: nil, name: propertyName, parameters: parameters, value: basicValue)
     }
 
@@ -105,106 +142,144 @@ public enum JCardParser {
         return []
     }
 
+    /// A parameter value: a string, a number, or an array of strings (joined
+    /// with commas). Anything else is an error.
+    private static func parameterString(_ value: Any, key: String) throws -> String {
+        if let string = value as? String { return string }
+        if let array = value as? [Any] {
+            let strings = array.compactMap { $0 as? String }
+            if strings.count == array.count { return strings.joined(separator: ",") }
+        } else if value is NSNumber {
+            return "\(value)"
+        }
+        throw VCardError.invalidFormat("jCard parameter \(key) is not a string")
+    }
+
     // MARK: - Value
 
-    private static func parseValue(_ value: Any, representation: ValueRepresentation) -> String {
+    /// `values` holds the elements after the type: one for ordinary
+    /// properties, one per list item for `CATEGORIES`/`NICKNAME`.
+    private static func parseValue(_ values: [Any], propertyName: String,
+                                   representation: ValueRepresentation) throws -> String {
+        let value = values[0]
         switch representation {
         case .structuredName:
-            return parseStructuredName(value)
+            return try parseStructuredName(value)
         case .structuredAddress:
-            return parseStructuredAddress(value)
+            return try parseStructuredAddress(value)
         case .telPi:
-            return parseTelPi(value)
+            return try parseTelPi(value)
         case .vCalAddress:
-            return parseCalAddress(value)
+            return try parseJoined(value, separator: ";", what: "cal-address")
         case .carD:
-            return parseCarD(value)
+            return try parseJoined(value, separator: ";", what: "car-d")
         case .boolean:
-            return (value as? Bool).map { $0 ? "true" : "false" } ?? "false"
+            guard let bool = value as? Bool else {
+                throw VCardError.invalidFormat("jCard boolean value is not true or false")
+            }
+            return bool ? "true" : "false"
         case .integer:
-            if let int = value as? Int { return String(int) }
-            if let num = value as? NSNumber { return String(num.intValue) }
-            return "\(value)"
+            guard let int = value as? Int else {
+                throw VCardError.invalidFormat("jCard integer value is not an integer in range")
+            }
+            return String(int)
         case .float:
-            if let double = value as? Double { return String(double) }
-            if let num = value as? NSNumber { return String(num.doubleValue) }
-            return "\(value)"
+            guard let double = value as? Double, double.isFinite else {
+                throw VCardError.invalidFormat("jCard float value is not a finite number")
+            }
+            return String(double)
         default:
             // text, uri, base64, date, dateTime, dateTimeStamp, time
+            if let separator = VCardText.componentSeparator(of: propertyName), representation == .text {
+                return try parseTextComponents(values, separator: separator)
+            }
             guard let string = value as? String else {
-                return "\(value)"
+                throw VCardError.invalidFormat("jCard value of \(propertyName.lowercased()) is not a string")
             }
             return ValueFormat.toBasic(string, representation: representation)
         }
     }
 
-    /// Parses a structured `N` value (an array of 5 elements) back to the
-    /// raw vCard string.
-    private static func parseStructuredName(_ value: Any) -> String {
-        guard let array = value as? [Any], array.count == 5 else {
-            return (value as? String) ?? "\(value)"
+    /// `ORG`/`GENDER` (a string or an array of component strings) and
+    /// `CATEGORIES`/`NICKNAME` (one string per item): every component is
+    /// escaped on its own and joined with the property's separator.
+    private static func parseTextComponents(_ values: [Any], separator: Character) throws -> String {
+        var items: [String] = []
+        for value in values {
+            if let string = value as? String {
+                items.append(string)
+            } else if let array = value as? [Any] {
+                for element in array { items.append(try textMember(element)) }
+            } else {
+                throw VCardError.invalidFormat("jCard structured value member is not a string")
+            }
         }
-        let family = stringOrEmpty(array[0])
-        let given = stringOrEmpty(array[1])
-        let additional = joinList(array[2])
-        let honorific = joinList(array[3])
-        let suffix = joinList(array[4])
-        return [family, given, additional, honorific, suffix].joined(separator: ";")
+        return VCardText.join(items, separator: separator)
+    }
+
+    /// Parses a structured `N` value (an array of 5 elements) back to the
+    /// raw vCard string, escaping each component.
+    private static func parseStructuredName(_ value: Any) throws -> String {
+        if let string = value as? String { return string }
+        guard let array = value as? [Any], array.count == 5 else {
+            throw VCardError.invalidFormat("jCard N value is not an array of 5 components")
+        }
+        return try [
+            VCardText.escape(textMember(array[0])),
+            VCardText.escape(textMember(array[1])),
+            joinList(array[2]),
+            joinList(array[3]),
+            joinList(array[4]),
+        ].joined(separator: ";")
     }
 
     /// Parses a structured `ADR` value (an array of 7 elements) back to the
-    /// raw vCard string.
-    private static func parseStructuredAddress(_ value: Any) -> String {
+    /// raw vCard string, escaping each component.
+    private static func parseStructuredAddress(_ value: Any) throws -> String {
+        if let string = value as? String { return string }
         guard let array = value as? [Any], array.count == 7 else {
-            return (value as? String) ?? "\(value)"
+            throw VCardError.invalidFormat("jCard ADR value is not an array of 7 components")
         }
-        let components = (0..<7).map { stringOrEmpty(array[$0]) }
-        return components.joined(separator: ";")
+        return try array.map { try joinList($0) }.joined(separator: ";")
     }
 
     /// Parses a `TEL` value with `VALUE=tel-pi` (an array of 2 elements:
     /// tel and params) back to the raw vCard string.
-    private static func parseTelPi(_ value: Any) -> String {
+    private static func parseTelPi(_ value: Any) throws -> String {
+        if let string = value as? String { return string }
         guard let array = value as? [Any], array.count == 2 else {
-            return (value as? String) ?? "\(value)"
+            throw VCardError.invalidFormat("jCard tel-pi value is not an array of 2 strings")
         }
-        let tel = stringOrEmpty(array[0])
-        let params = stringOrEmpty(array[1])
+        let tel = try textMember(array[0])
+        let params = try textMember(array[1])
         return params.isEmpty ? tel : "\(tel);\(params)"
     }
 
-    /// Parses a `CAL-ADDRESS` value (an array of strings) back to the raw
+    /// Parses an array of strings (`CAL-ADDRESS`, `CAR-D`) back to the raw
     /// vCard string.
-    private static func parseCalAddress(_ value: Any) -> String {
-        guard let array = value as? [Any] else {
-            return (value as? String) ?? "\(value)"
-        }
-        return array.map { stringOrEmpty($0) }.joined(separator: ";")
-    }
-
-    /// Parses a `CAR-D` value (an array of strings) back to the raw vCard
-    /// string.
-    private static func parseCarD(_ value: Any) -> String {
-        guard let array = value as? [Any] else {
-            return (value as? String) ?? "\(value)"
-        }
-        return array.map { stringOrEmpty($0) }.joined(separator: ";")
-    }
-
-    /// Joins a list component (a string or an array of strings) with commas.
-    private static func joinList(_ value: Any) -> String {
+    private static func parseJoined(_ value: Any, separator: String, what: String) throws -> String {
         if let string = value as? String { return string }
-        if let array = value as? [Any] {
-            return array.map { stringOrEmpty($0) }.joined(separator: ",")
+        guard let array = value as? [Any] else {
+            throw VCardError.invalidFormat("jCard \(what) value is not an array of strings")
         }
-        return ""
+        return try array.map { try textMember($0) }.joined(separator: separator)
     }
 
-    /// Converts a JSON value to a string, treating nil as "".
-    private static func stringOrEmpty(_ value: Any) -> String {
+    /// Joins a list component (a string or an array of strings) with
+    /// commas, escaping each item.
+    private static func joinList(_ value: Any) throws -> String {
+        if let array = value as? [Any] {
+            return try array.map { VCardText.escape(try textMember($0)) }.joined(separator: ",")
+        }
+        return VCardText.escape(try textMember(value))
+    }
+
+    /// A string member of an array value; null is an empty string, anything
+    /// else that is not a string is an error.
+    private static func textMember(_ value: Any) throws -> String {
         if let string = value as? String { return string }
         if value is NSNull { return "" }
-        return "\(value)"
+        throw VCardError.invalidFormat("jCard array member is not a string")
     }
 }
 

@@ -18,9 +18,17 @@ import Foundation
 /// toolchains, and behaves identically on macOS and Linux.
 
 public enum XCardParser {
+    /// The default limit on how deeply elements may nest.
+    public static let defaultMaxDepth = 256
+
     /// Parses an xCard XML string into a `VCard`.
-    public static func parse(_ xml: String) throws -> VCard {
-        var reader = XMLReader(xml)
+    ///
+    /// - Parameter maxDepth: the deepest element nesting accepted (the root
+    ///   is level 1); deeper input throws instead of exhausting the stack.
+    /// - Throws: `VCardError.invalidFormat` for malformed, truncated or too
+    ///   deeply nested XML.
+    public static func parse(_ xml: String, maxDepth: Int = defaultMaxDepth) throws -> VCard {
+        var reader = XMLReader(xml, maxDepth: maxDepth)
         let root = try reader.parseDocument()
         guard root.name == "vCard" else {
             throw VCardError.invalidFormat("xCard root element is <\(root.name)>, expected <vCard>")
@@ -66,16 +74,20 @@ public enum XCardParser {
         case .structuredAddress:
             value = buildAddress(children)
         default:
-            value = ValueFormat.toBasic(text, representation: representation)
+            if let separator = VCardText.componentSeparator(of: propertyName), representation == .text {
+                let items = children.filter { $0.name == "text" }.map { $0.text }
+                value = VCardText.join(items.isEmpty ? [text] : items, separator: separator)
+            } else {
+                value = ValueFormat.toBasic(text, representation: representation)
+            }
         }
         return Property(group: nil, name: propertyName,
                         parameters: parameters, value: value)
     }
 
     private static func buildName(_ children: [XMLElement]) -> String {
-        [join(children, "FAMILY"), join(children, "GIVEN"),
-         join(children, "ADDITIONAL"), join(children, "HONORIFIC"),
-         join(children, "SUFFIX")].joined(separator: ";")
+        ["FAMILY", "GIVEN", "ADDITIONAL", "HONORIFIC", "SUFFIX"]
+            .map { join(children, $0) }.joined(separator: ";")
     }
 
     private static func buildAddress(_ children: [XMLElement]) -> String {
@@ -84,11 +96,11 @@ public enum XCardParser {
             .joined(separator: ";")
     }
 
-    /// Joins the (possibly repeated) child-element values with commas.
+    /// Joins the (possibly repeated) child-element values with commas,
+    /// escaping each value.
     private static func join(_ children: [XMLElement], _ tag: String) -> String {
         let values = children.filter { $0.name == tag }.map { $0.text }
-        guard !values.isEmpty else { return "" }
-        return values.joined(separator: ",")
+        return VCardText.join(values, separator: ",")
     }
 }
 
@@ -113,10 +125,13 @@ private struct XMLElement {
 /// It does not handle DTDs, CDATA, or namespaces beyond skipping them.
 private struct XMLReader {
     let chars: [Character]
+    let maxDepth: Int
     var pos = 0
+    var depth = 0
 
-    init(_ s: String) {
+    init(_ s: String, maxDepth: Int) {
         self.chars = Array(s)
+        self.maxDepth = maxDepth
     }
 
     // MARK: - Document
@@ -150,9 +165,17 @@ private struct XMLReader {
     /// Parses one element. `pos` must be at the opening `<`.
     /// Returns the element; `pos` is left just past the closing `>`.
     mutating func parseElement() throws -> XMLElement {
+        depth += 1
+        defer { depth -= 1 }
+        guard depth <= maxDepth else {
+            throw VCardError.invalidFormat("xCard: elements are nested deeper than \(maxDepth) levels")
+        }
         pos += 1 // skip '<'
         let name = try parseName()
         let attributes = try parseAttributes()
+        guard pos < chars.count else {
+            throw VCardError.invalidFormat("xCard: unexpected end of input in <\(name)>")
+        }
         if chars[pos] == "/" {
             pos += 1
             try expect(">")

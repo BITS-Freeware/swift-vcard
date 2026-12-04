@@ -24,19 +24,68 @@ public struct VCard: Sendable, Equatable {
         self.properties = properties
     }
 
-    /// Parses raw vCard text.
+    /// Parses raw vCard text holding a single card.
     ///
     /// The version is detected from the `VERSION` property so the content-line
     /// layer can apply the right parameter-quoting and value-encoding rules.
     /// `BEGIN`/`END` are consumed and not stored.
+    ///
+    /// - Throws: `VCardError.invalidFormat` when the text holds more than one
+    ///   `BEGIN:VCARD` block (use `parseAll(text:)`), or a `ContentLineError`
+    ///   when a line cannot be parsed.
     public init(text: String) throws {
-        let version = VCard.detectVersion(in: text) ?? .v4_0
-        let lines = try ContentLineParser().parse(text, version: version)
+        let blocks = VCard.cardBlocks(in: text)
+        if blocks.count > 1 {
+            throw VCardError.invalidFormat("text holds \(blocks.count) cards; use VCard.parseAll(text:)")
+        }
+        try self.init(block: blocks.first ?? text)
+    }
+
+    /// Parses raw vCard text holding any number of cards (for example an
+    /// address-book export). Text outside `BEGIN:VCARD`/`END:VCARD` is
+    /// ignored; text with no `BEGIN:VCARD` line is parsed as one card.
+    public static func parseAll(text: String) throws -> [VCard] {
+        let blocks = cardBlocks(in: text)
+        if blocks.isEmpty { return [try VCard(block: text)] }
+        return try blocks.map { try VCard(block: $0) }
+    }
+
+    private init(block: String) throws {
+        let version = VCard.detectVersion(in: block) ?? .v4_0
+        let lines = try ContentLineParser().parse(block, version: version)
         var properties: [Property] = []
         for line in lines where line.name != "BEGIN" && line.name != "END" {
             properties.append(Property(line))
         }
         self.properties = properties
+    }
+
+    /// Splits the text into the bodies of its top-level `BEGIN:VCARD`
+    /// blocks. A nested block (a 2.1 `AGENT` card) stays inside its parent.
+    /// A block without `END:VCARD` runs to the end of the text.
+    private static func cardBlocks(in text: String) -> [String] {
+        var blocks: [String] = []
+        var current: [String] = []
+        var depth = 0
+        for line in rawLines(of: text) {
+            let upper = line.trimmingCharacters(in: .whitespaces).uppercased()
+            if upper == "BEGIN:VCARD" {
+                if depth > 0 { current.append(line) }
+                depth += 1
+            } else if upper == "END:VCARD", depth > 0 {
+                depth -= 1
+                if depth == 0 {
+                    blocks.append(current.joined(separator: "\r\n"))
+                    current = []
+                } else {
+                    current.append(line)
+                }
+            } else if depth > 0 {
+                current.append(line)
+            }
+        }
+        if depth > 0 { blocks.append(current.joined(separator: "\r\n")) }
+        return blocks
     }
 
     /// Serializes to raw vCard text using CRLF line breaks.
@@ -72,8 +121,8 @@ public struct VCard: Sendable, Equatable {
     }
 
     /// Parses jCard (RFC 7095) JSON into a new `VCard`.
-    public static func parseJCard(_ json: String) throws -> VCard {
-        try JCardParser.parse(json)
+    public static func parseJCard(_ json: String, maxDepth: Int = JCardParser.defaultMaxDepth) throws -> VCard {
+        try JCardParser.parse(json, maxDepth: maxDepth)
     }
 
     /// Serializes to xCard (RFC 6351) XML.
@@ -82,8 +131,8 @@ public struct VCard: Sendable, Equatable {
     }
 
     /// Parses xCard (RFC 6351) XML into a new `VCard`.
-    public static func parseXCard(_ xml: String) throws -> VCard {
-        try XCardParser.parse(xml)
+    public static func parseXCard(_ xml: String, maxDepth: Int = XCardParser.defaultMaxDepth) throws -> VCard {
+        try XCardParser.parse(xml, maxDepth: maxDepth)
     }
 
     /// Validates this vCard against the RFC 6350 rules the library can check
