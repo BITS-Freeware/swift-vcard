@@ -28,7 +28,9 @@ public struct VCard: Sendable, Equatable {
     ///
     /// The version is detected from the `VERSION` property so the content-line
     /// layer can apply the right parameter-quoting and value-encoding rules.
-    /// `BEGIN`/`END` are consumed and not stored.
+    /// `BEGIN`/`END` are consumed and not stored. As in `parseAll(text:)`,
+    /// text outside the `BEGIN:VCARD`/`END:VCARD` block (including a stray
+    /// `END:VCARD`) is ignored.
     ///
     /// - Throws: `VCardError.invalidFormat` when the text holds more than one
     ///   `BEGIN:VCARD` block (use `parseAll(text:)`), or a `ContentLineError`
