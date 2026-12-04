@@ -20,6 +20,8 @@ final class UnicodeRobustnessTests: XCTestCase {
     }
 
     func testQuotedPrintableOddInputDoesNotTrap() throws {
+        let ended = try ContentLineParser().parse("NOTE;ENCODING=QUOTED-PRINTABLE:abc=", version: .v2_1)
+        XCTAssertEqual(ended.first?.value, "abc")
         for tail in ["=", "=4", "=5\(mark)1", "=\(mark)41", "=ZZ", "=E9=", "x==", "=\u{0663}1"] {
             let text = "BEGIN:VCARD\r\nVERSION:2.1\r\nNOTE;ENCODING=QUOTED-PRINTABLE:a\(tail)\r\nEND:VCARD\r\n"
             XCTAssertNoThrow(try VCard(text: text), tail)
@@ -79,5 +81,15 @@ final class UnicodeRobustnessTests: XCTestCase {
         // Through jCard the comma is escaped; the components are the same.
         XCTAssertEqual(jcard.properties.last?.value, #"Comma\, Inc.; R&D"#)
         XCTAssertTrue(card.serialize(version: .v3_0).contains("ORG:Comma, Inc.; R&D"))
+    }
+
+    func testManyQuotedPrintableSoftBreaksAreLinear() throws {
+        // Joining soft-broken lines must not copy the growing buffer each time.
+        let lines = String(repeating: "abc=\r\n", count: 30_000)
+        let text = "BEGIN:VCARD\r\nVERSION:2.1\r\nNOTE;ENCODING=QUOTED-PRINTABLE:" + lines + "\r\nEND:VCARD\r\n"
+        let start = Date()
+        let card = try VCard(text: text)
+        XCTAssertEqual(card.properties.last?.value.count, 90_000)
+        XCTAssertLessThan(Date().timeIntervalSince(start), 5)
     }
 }

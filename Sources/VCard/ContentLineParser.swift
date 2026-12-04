@@ -61,7 +61,19 @@ public struct ContentLineParser: Sendable {
         var result: [String] = []
         var buffer = ""
         var hasBuffer = false
+        // Whether the buffered line is a quoted-printable one. Decided once
+        // the first ":" of the line is in the buffer, so that joining many
+        // continuation lines never rescans the whole buffer.
+        var bufferIsQP = false
+        var bufferHasColon = false
+        func start(_ line: String) {
+            buffer = line
+            hasBuffer = true
+            bufferHasColon = line.unicodeScalars.contains(":")
+            bufferIsQP = bufferHasColon && Self.isQuotedPrintableLine(line)
+        }
         for line in rawLines {
+            guard hasBuffer else { start(line); continue }
             let startsWithFold: Bool
             if let first = line.unicodeScalars.first {
                 startsWithFold = first == " " || first == "\t"
@@ -70,33 +82,29 @@ public struct ContentLineParser: Sendable {
             }
             // In 2.1 a line ending in "=" is a quoted-printable soft break:
             // the next line continues it even without a leading space.
-            let isContinuation: Bool
-            if !hasBuffer {
-                isContinuation = false
-            } else if startsWithFold {
-                isContinuation = true
-            } else {
-                isContinuation = version == .v2_1 && buffer.hasSuffix("=")
-                    && Self.isQuotedPrintableLine(buffer)
-            }
-            if !hasBuffer {
-                buffer = line
-                hasBuffer = true
+            let softBreak = version == .v2_1 && bufferIsQP && buffer.hasSuffix("=")
+            guard startsWithFold || softBreak else {
+                result.append(buffer)
+                start(line)
                 continue
             }
-            if isContinuation {
-                var continuation = line
-                if startsWithFold {
-                    continuation.unicodeScalars.removeFirst()
-                }
-                if version == .v2_1, buffer.hasSuffix("="), Self.isQuotedPrintableLine(buffer) {
-                    buffer = String(buffer.dropLast())
-                }
-                buffer += continuation
-            } else {
-                result.append(buffer)
-                buffer = line
+            var continuation = line
+            if startsWithFold {
+                continuation.unicodeScalars.removeFirst()
             }
+            if softBreak {
+                buffer.removeLast()
+            }
+            buffer += continuation
+            if !bufferHasColon, continuation.unicodeScalars.contains(":") {
+                bufferHasColon = true
+                bufferIsQP = Self.isQuotedPrintableLine(buffer)
+            }
+        }
+        // A soft break with nothing after it (the end of the input) just ends
+        // the value.
+        if hasBuffer, version == .v2_1, bufferIsQP, buffer.hasSuffix("=") {
+            buffer.removeLast()
         }
         if hasBuffer { result.append(buffer) }
         return result
