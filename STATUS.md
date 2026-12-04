@@ -8,7 +8,11 @@
 
 ## Needs the Maintainer
 
-- Nothing.
+- Decide whether to rename public types that shadow or collide with common
+  names, and whether to enable Swift 6 language mode (both are breaking).
+- Review the behavior changes listed under Unreleased in CHANGELOG.md
+  (`VCard(text:)` rejects several cards; structured `Property.value` stays
+  escaped) before tagging the next release.
 
 ## Notes
 
@@ -35,3 +39,4 @@
 - 2026-12-01: M6 interop corpus. 24 hand-written exports (Google/Apple/Outlook 4.0+3.0 styles, edge cases) parse, convert (jCard, xCard, 4.0↔3.0) and round-trip. 69 tests total. CI green (46593655610).
 - 2026-12-01: M7 docs + 0.1.0. docs/API.md, CHANGELOG.md, README updated; tag v0.1.0 pushed with CI green (46593900405). Project complete.
 - 2026-12-01: moved to BITS-Freeware.
+- 2026-12-04: audit fixes: N/ADR/ORG/GENDER round trip, xCard/jCard hostile-input guards, 2.1 quoted-printable and parameter escaping, multi-card parsing, 5.10 CI job (decision 0005). Tests: 69 -> 109.

@@ -2,6 +2,49 @@
 
 All notable changes to swift-vcard are listed here.
 
+## Unreleased
+
+### Fixed
+
+- `N`, `ADR`, `ORG`, `GENDER`, `GEO`, `CATEGORIES` and `NICKNAME` round-trip:
+  separators are no longer escaped on output, and escaped separators stay
+  inside their component on input. jCard and xCard export and import use the
+  components. See docs/decisions/0005.
+- xCard parser: truncated input (`<vCard`) throws instead of trapping, and
+  nesting deeper than `maxDepth` (default 256) throws instead of overflowing
+  the stack. jCard has the same `maxDepth` guard.
+- vCard 2.1: a trailing `=` is a soft line break only on quoted-printable
+  lines; values are decoded only with `ENCODING=QUOTED-PRINTABLE`; writing
+  non-ASCII values to 2.1 no longer erases them (adds `CHARSET=UTF-8`).
+- Parameter values are escaped with RFC 6868 carets and quoted only when
+  needed (`TYPE=home,work` is no longer written as `TYPE="home,work"`).
+- jCard parser throws on out-of-range integers, null/non-numeric floats and
+  non-string array members instead of writing wrong values.
+- jCard serializer no longer traps on non-finite floats and no longer turns
+  malformed integers into `0`.
+- Line folding works on unicode scalars, so a grapheme cluster longer than 75
+  octets can be folded.
+- Parameter parsing no longer indexes a token with another string's index.
+
+### Added
+
+- `VCard.parseAll(text:)` for text holding several cards.
+- `maxDepth` parameters on `VCard.parseJCard`, `VCard.parseXCard`,
+  `JCardParser.parse` and `XCardParser.parse`.
+- Round-trip and hostile-input tests.
+
+### Changed (behavior)
+
+- `VCard(text:)` throws when the text holds more than one card (it used to
+  merge them); use `parseAll(text:)`.
+- `Property.value` of the structured properties above keeps backslash
+  escapes; `Name(value:)` / `Address(value:)` take that escaped form and
+  return nil unless the component count is exactly 5 / 7.
+- jCard/xCard shape `ORG`/`GENDER` with several components as arrays (xCard:
+  repeated `<text>`), and `CATEGORIES`/`NICKNAME` as one array element (xCard:
+  `<text>`) per item.
+- README and API docs: the minimum is Swift 5.10, not "Swift 4.0+".
+
 ## 0.1.0 — 2026-12-01
 
 First release.
