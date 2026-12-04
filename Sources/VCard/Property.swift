@@ -1,7 +1,11 @@
 /// A single vCard property in the model.
 ///
 /// `value` is the unescaped value (the content-line layer has already
-/// removed backslash escapes or decoded 2.1 quoted-printable). The value
+/// removed backslash escapes or decoded 2.1 quoted-printable), except for
+/// the multi-component properties (`N`, `ADR`, `ORG`, `GENDER`, `GEO`,
+/// `CATEGORIES`, `NICKNAME`), which keep their backslash escapes; read those
+/// through `structuredName`, `structuredAddress` or split them with the
+/// escape rules in mind. The value
 /// type is carried by the `VALUE` parameter, 4.0-style, so unknown and `X-`
 /// properties are represented exactly as written.
 public struct Property: Sendable, Equatable {

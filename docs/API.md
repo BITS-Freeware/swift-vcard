@@ -1,6 +1,6 @@
 # swift-vcard API Guide
 
-swift-vcard is a dependency-free vCard parser and serializer for Swift 4.0+.
+swift-vcard is a dependency-free vCard parser and serializer for Swift 5.10 or later.
 It reads vCard 4.0 (RFC 6350), 3.0 (RFC 2426) and 2.1, and writes 4.0 and 3.0.
 It also converts to and from jCard (RFC 7095) and xCard (RFC 6351).
 
@@ -30,6 +30,12 @@ let card = try VCard(text: text)        // parse (4.0, 3.0 or 2.1)
 let out  = card.serialize()             // re-serialize in the source version
 let as30 = card.serialize(version: .v3_0)  // convert to 3.0 text
 ```
+
+`serialize` never throws. vCard 2.1 cannot quote a parameter value, so if
+one holds `;`, `:` or a line break, `serialize` writes those characters as
+spaces. To get an error instead, call `try card.serializeStrict()` or
+`try card.serializeStrict(version:)`, which throw
+`VCardSerializationError.unrepresentable`.
 
 `VCard(text:)` throws `VCardError` on malformed input. The detected version is
 available as `card.version`.
@@ -82,10 +88,33 @@ ANNIVERSARY, REV and TZ.
 
 Parse → serialize → parse yields an identical property sequence (names,
 parameters, values, order). Byte-identity is not required: the serializer
-escapes `;` and `,` in values, which some exports omit.
+escapes `;` and `,` in plain text values, which some exports omit.
+
+## Structured values and escaping
+
+`N`, `ADR`, `ORG`, `GENDER`, `GEO`, `CATEGORIES` and `NICKNAME` hold several
+components in one value. For these properties `Property.value` keeps its
+backslash escapes, so `N:Smith\;Jones;John;;;` still reads as family
+name `Smith;Jones`. Use `Property.structuredName` / `structuredAddress`
+(`Name`, `Address`) to get unescaped components; `Name.value` and
+`Address.value` escape every component separately. The serializer writes these
+values as stored, and jCard/xCard export and import work on the components.
+Every other property's `value` is unescaped.
+
+Parameter values use RFC 6868 caret encoding (`^n`, `^'`, `^^`) in 3.0 and
+4.0 and are quoted only when they contain `:` or `;` (or `,`, except in
+`TYPE`). In 2.1, a value is quoted-printable decoded only when the property
+declares `ENCODING=QUOTED-PRINTABLE`, and is written that way (with a
+`CHARSET`) only when it needs it.
+
+## Limits
+
+`VCard.parseXCard` and `VCard.parseJCard` take a `maxDepth` (default 256) and
+throw `VCardError.invalidFormat` for deeper nesting or truncated input.
+`VCard(text:)` accepts one card; use `VCard.parseAll(text:)` for several.
 
 ## Requirements
 
-- Swift 4.0+
+- Swift 5.10 or later
 - No dependencies
 - Builds on macOS and Linux (Foundation only)

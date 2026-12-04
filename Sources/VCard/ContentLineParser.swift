@@ -61,7 +61,19 @@ public struct ContentLineParser: Sendable {
         var result: [String] = []
         var buffer = ""
         var hasBuffer = false
+        // Whether the buffered line is a quoted-printable one. Decided once
+        // the first ":" of the line is in the buffer, so that joining many
+        // continuation lines never rescans the whole buffer.
+        var bufferIsQP = false
+        var bufferHasColon = false
+        func start(_ line: String) {
+            buffer = line
+            hasBuffer = true
+            bufferHasColon = line.unicodeScalars.contains(":")
+            bufferIsQP = bufferHasColon && Self.isQuotedPrintableLine(line)
+        }
         for line in rawLines {
+            guard hasBuffer else { start(line); continue }
             let startsWithFold: Bool
             if let first = line.unicodeScalars.first {
                 startsWithFold = first == " " || first == "\t"
@@ -70,32 +82,29 @@ public struct ContentLineParser: Sendable {
             }
             // In 2.1 a line ending in "=" is a quoted-printable soft break:
             // the next line continues it even without a leading space.
-            let isContinuation: Bool
-            if !hasBuffer {
-                isContinuation = false
-            } else if startsWithFold {
-                isContinuation = true
-            } else {
-                isContinuation = version == .v2_1 && buffer.hasSuffix("=")
-            }
-            if !hasBuffer {
-                buffer = line
-                hasBuffer = true
+            let softBreak = version == .v2_1 && bufferIsQP && buffer.hasSuffix("=")
+            guard startsWithFold || softBreak else {
+                result.append(buffer)
+                start(line)
                 continue
             }
-            if isContinuation {
-                var continuation = line
-                if startsWithFold {
-                    continuation.unicodeScalars.removeFirst()
-                }
-                if version == .v2_1, buffer.hasSuffix("=") {
-                    buffer = String(buffer.dropLast())
-                }
-                buffer += continuation
-            } else {
-                result.append(buffer)
-                buffer = line
+            var continuation = line
+            if startsWithFold {
+                continuation.unicodeScalars.removeFirst()
             }
+            if softBreak {
+                buffer.removeLast()
+            }
+            buffer += continuation
+            if !bufferHasColon, continuation.unicodeScalars.contains(":") {
+                bufferHasColon = true
+                bufferIsQP = Self.isQuotedPrintableLine(buffer)
+            }
+        }
+        // A soft break with nothing after it (the end of the input) just ends
+        // the value.
+        if hasBuffer, version == .v2_1, bufferIsQP, buffer.hasSuffix("=") {
+            buffer.removeLast()
         }
         if hasBuffer { result.append(buffer) }
         return result
@@ -110,35 +119,40 @@ public struct ContentLineParser: Sendable {
         guard let separator else {
             throw ContentLineError.missingValueSeparator(line: line)
         }
-        let propertyPart = String(line[..<separator])
-        let valuePart = String(line[line.index(after: separator)...])
+        let propertyPart = String(line.unicodeScalars[..<separator])
+        let valuePart = String(line.unicodeScalars[line.unicodeScalars.index(after: separator)...])
 
         // Split the property part into group, name and parameters.
         let (group, name, parameters) = parsePropertyPart(propertyPart, version: version)
 
-        // Unescape / decode the value.
+        // Unescape / decode the value. Structured properties keep their
+        // backslash escapes so the components can be split first.
         let unescaped: String
         if version == .v2_1 {
-            unescaped = decodeQuotedPrintable(valuePart, charset: parameters)
+            let isQP = parameters.contains(where: Self.isQuotedPrintableParameter)
+            unescaped = isQP ? decodeQuotedPrintable(valuePart, charset: parameters) : valuePart
+        } else if VCardText.isStructuredProperty(name) {
+            unescaped = valuePart
         } else {
-            unescaped = unescape30(valuePart)
+            unescaped = VCardText.unescape(valuePart)
         }
 
         return ContentLine(group: group, name: name, parameters: parameters, value: unescaped)
     }
 
-    /// Index of the ":" that starts the value, or nil.
+    /// Index of the ":" that starts the value, or nil. Scans unicode scalars,
+    /// so a ":" or quote followed by a combining mark still counts.
     private func findValueSeparator(_ line: String, version: VCardVersion) -> String.Index? {
         var inQuotes = false
-        var index = line.startIndex
-        while index < line.endIndex {
-            let ch = line[index]
-            if version.quotedParameterValues && ch == "\"" {
+        var index = line.unicodeScalars.startIndex
+        while index < line.unicodeScalars.endIndex {
+            let scalar = line.unicodeScalars[index]
+            if version.quotedParameterValues && scalar == "\"" {
                 inQuotes.toggle()
-            } else if ch == ":" && !inQuotes {
+            } else if scalar == ":" && !inQuotes {
                 return index
             }
-            index = line.index(after: index)
+            index = line.unicodeScalars.index(after: index)
         }
         return nil
     }
@@ -149,29 +163,30 @@ public struct ContentLineParser: Sendable {
         var namePart = part
         var paramsPart = ""
         var inQuotes = false
-        var i = part.startIndex
+        let scalars = part.unicodeScalars
+        var i = scalars.startIndex
         var cut: String.Index?
-        while i < part.endIndex {
-            let ch = part[i]
-            if version.quotedParameterValues && ch == "\"" {
+        while i < scalars.endIndex {
+            let scalar = scalars[i]
+            if version.quotedParameterValues && scalar == "\"" {
                 inQuotes.toggle()
-            } else if ch == ";" && !inQuotes {
+            } else if scalar == ";" && !inQuotes {
                 cut = i
                 break
             }
-            i = part.index(after: i)
+            i = scalars.index(after: i)
         }
         if let cut {
-            namePart = String(part[..<cut])
-            paramsPart = String(part[part.index(after: cut)...])
+            namePart = String(part.unicodeScalars[..<cut])
+            paramsPart = String(part.unicodeScalars[part.unicodeScalars.index(after: cut)...])
         }
 
         // Split group from name at the first ".".
         var group: String?
         var name = namePart
-        if let dot = namePart.firstIndex(of: ".") {
-            group = String(namePart[..<dot])
-            name = String(namePart[namePart.index(after: dot)...])
+        if let dot = namePart.unicodeScalars.firstIndex(of: ".") {
+            group = String(namePart.unicodeScalars[..<dot])
+            name = String(namePart.unicodeScalars[namePart.unicodeScalars.index(after: dot)...])
         }
         name = name.uppercased()
 
@@ -183,105 +198,96 @@ public struct ContentLineParser: Sendable {
         guard !part.isEmpty else { return [] }
         var parameters: [Parameter] = []
         var inQuotes = false
-        var current = ""
-        var i = part.startIndex
+        var current = String.UnicodeScalarView()
         func flush() {
-            let token = current
-            current = ""
+            let token = String(current)
+            current = String.UnicodeScalarView()
             guard !token.isEmpty else { return }
-            if let eq = token.firstIndex(of: "=") {
-                let pname = String(token[..<eq]).uppercased()
-                let pvalue = String(token[part.index(after: eq)...])
+            let scalars = token.unicodeScalars
+            if let eq = scalars.firstIndex(of: "=") {
+                let pname = String(scalars[..<eq]).uppercased()
+                let pvalue = String(scalars[scalars.index(after: eq)...])
                 parameters.append(Parameter(name: pname, value: unquote(pvalue, version: version)))
             } else {
                 parameters.append(Parameter(name: token.uppercased(), value: nil))
             }
         }
-        while i < part.endIndex {
-            let ch = part[i]
-            if version.quotedParameterValues && ch == "\"" {
+        for scalar in part.unicodeScalars {
+            if version.quotedParameterValues && scalar == "\"" {
                 inQuotes.toggle()
-                current.append(ch)
-            } else if ch == ";" && !inQuotes {
+                current.append(scalar)
+            } else if scalar == ";" && !inQuotes {
                 flush()
             } else {
-                current.append(ch)
+                current.append(scalar)
             }
-            i = part.index(after: i)
         }
         flush()
         return parameters
     }
 
-    /// Removes surrounding double quotes from a parameter value (3.0/4.0).
+    /// Removes surrounding double quotes from a parameter value (3.0/4.0) and
+    /// decodes RFC 6868 caret escapes.
     private func unquote(_ value: String, version: VCardVersion) -> String {
-        guard version.quotedParameterValues,
-              value.count >= 2,
-              value.hasPrefix("\""), value.hasSuffix("\"") else {
-            return value
+        guard version.quotedParameterValues else { return value }
+        var inner = value
+        let scalars = value.unicodeScalars
+        if scalars.count >= 2, scalars.first == "\"", scalars.last == "\"" {
+            inner = String(String.UnicodeScalarView(scalars.dropFirst().dropLast()))
         }
-        return String(value.dropFirst().dropLast())
+        return ParameterEscaping.decode(inner)
     }
 
     // MARK: - Value decoding
 
-    /// Removes 3.0/4.0 backslash escapes.
-    private func unescape30(_ value: String) -> String {
-        var result = ""
-        var i = value.startIndex
-        while i < value.endIndex {
-            let ch = value[i]
-            if ch == "\\" {
-                let next = value.index(after: i)
-                if next < value.endIndex {
-                    let esc = value[next]
-                    switch esc {
-                    case "n", "N": result.append("\n")
-                    case ",": result.append(",")
-                    case ";": result.append(";")
-                    case "\\": result.append("\\")
-                    default: result.append("\\"); result.append(esc)
-                    }
-                    i = value.index(after: next)
-                    continue
-                }
-            }
-            result.append(ch)
-            i = value.index(after: i)
+    /// Whether a content line (everything before the value is enough) carries
+    /// the 2.1 quoted-printable encoding, as `ENCODING=QUOTED-PRINTABLE` or
+    /// the bare `QUOTED-PRINTABLE` parameter. Only such lines use `=` soft
+    /// line breaks.
+    /// The parameters are parsed as they are for decoding, so a parameter
+    /// value or name that merely contains the text does not count.
+    static func isQuotedPrintableLine(_ line: String) -> Bool {
+        guard let colon = line.unicodeScalars.firstIndex(of: ":") else { return false }
+        let head = String(line.unicodeScalars[..<colon])
+        return ContentLineParser().parsePropertyPart(head, version: .v2_1).2
+            .contains(where: isQuotedPrintableParameter)
+    }
+
+    static func isQuotedPrintableParameter(_ parameter: Parameter) -> Bool {
+        let name = parameter.name.uppercased()
+        if name == "ENCODING" {
+            return parameter.value?.uppercased() == "QUOTED-PRINTABLE"
         }
-        return result
+        return name == "QUOTED-PRINTABLE" && parameter.value == nil
     }
 
     /// Decodes a 2.1 quoted-printable value using its CHARSET parameter.
+    /// Works on the UTF-8 bytes, so an "=" next to a combining mark or a
+    /// non-ASCII character is handled byte by byte.
     private func decodeQuotedPrintable(_ value: String, charset: [Parameter]) -> String {
-        // Decode =XX hex sequences into bytes.
+        let input = Array(value.utf8)
         var bytes = [UInt8]()
-        var i = value.startIndex
-        while i < value.endIndex {
-            let ch = value[i]
-            if ch == "=" {
-                let a = value.index(after: i)
-                let b = value.index(after: a)
-                if a < value.endIndex, b < value.endIndex,
-                   let hi = hexValue(value[a]), let lo = hexValue(value[b]) {
-                    bytes.append(UInt8(hi << 4 | lo))
-                    i = value.index(after: b)
-                    continue
-                }
+        bytes.reserveCapacity(input.count)
+        var i = 0
+        while i < input.count {
+            if input[i] == 0x3D, i + 2 < input.count,
+               let hi = hexValue(input[i + 1]), let lo = hexValue(input[i + 2]) {
+                bytes.append(UInt8(hi << 4 | lo))
+                i += 3
+                continue
             }
-            // Append the UTF-8 encoding of the character.
-            for b in String(ch).utf8 { bytes.append(b) }
-            i = value.index(after: i)
+            bytes.append(input[i])
+            i += 1
         }
         let encoding = charsetEncoding(charset)
         return String(data: Data(bytes), encoding: encoding) ?? String(decoding: bytes, as: UTF8.self)
     }
 
-    private func hexValue(_ c: Character) -> Int? {
+    private func hexValue(_ c: UInt8) -> Int? {
         switch c {
-        case "0"..."9": return Int(c.asciiValue! - 48)
-        case "a"..."f": return Int(c.asciiValue! - 97 + 10)
-        case "A"..."F": return Int(c.asciiValue! - 65 + 10)
+        case 0x30...0x39: return Int(c - 0x30)
+        case 0x61...0x66: return Int(c - 0x61 + 10)
+        case 0x41...0x46: return Int(c - 0x41 + 10)
         default: return nil
         }
     }
