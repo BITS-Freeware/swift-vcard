@@ -129,10 +129,28 @@ public struct ContentLineSerializer: Sendable {
                     s += encoded
                 }
             } else {
-                s += value
+                s += Self.parameterValue21(value)
             }
         }
         return s
+    }
+
+    /// A 2.1 parameter value. 2.1 has no way to quote or escape one, so a
+    /// `;` or `:` (which would end the value) and a line break (which would
+    /// end the line) are written as a space; a CR before a LF is dropped.
+    private static func parameterValue21(_ value: String) -> String {
+        var out = String.UnicodeScalarView()
+        var scalars = value.unicodeScalars.makeIterator()
+        var pending = scalars.next()
+        while let scalar = pending {
+            pending = scalars.next()
+            switch scalar {
+            case "\r" where pending == "\n": continue
+            case ";", ":", "\r", "\n": out.append(" ")
+            default: out.append(scalar)
+            }
+        }
+        return String(out)
     }
 
     // MARK: - 2.1 values

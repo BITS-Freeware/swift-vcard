@@ -18,6 +18,8 @@ All notable changes to swift-vcard are listed here.
   non-ASCII values to 2.1 no longer erases them (adds `CHARSET=UTF-8`).
 - Parameter values are escaped with RFC 6868 carets and quoted only when
   needed (`TYPE=home,work` is no longer written as `TYPE="home,work"`).
+  2.1 cannot quote or escape a parameter value, so there a `;`, `:` or line
+  break in one is written as a space instead of breaking the line.
 - jCard parser throws on out-of-range integers (including below `Int.min`,
   which Foundation on Linux casts to a wrong value), `true` given as an
   integer, null/non-numeric floats and non-string array members instead of

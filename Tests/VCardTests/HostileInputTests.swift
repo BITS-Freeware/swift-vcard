@@ -169,6 +169,27 @@ final class HostileInputTests: XCTestCase {
         XCTAssertTrue(VCard(properties: [p]).serialize().contains("X-A;P=\"a:b;c\":v"))
     }
 
+    func testParameterSeparatorsCannotBreakA21Line() throws {
+        // 2.1 cannot quote a parameter value, so these characters must not
+        // end the value, the parameter list or the line.
+        for value in ["a;b", "a:b", "a\r\nEMAIL:x", "a\nEMAIL:x"] {
+            let line = ContentLine(group: nil, name: "TEL",
+                                   parameters: [Parameter(name: "X-P", value: value)], value: "555")
+            let text = ContentLineSerializer().serialize([line], version: .v2_1)
+            let back = try ContentLineParser().parse(text, version: .v2_1)
+            XCTAssertEqual(back.map(\.name), ["TEL"], value)
+            XCTAssertEqual(back.first?.parameters.map(\.name), ["X-P"], value)
+            XCTAssertEqual(back.first?.value, "555", value)
+        }
+        for value in ["a\"b", "a,b", "a^b"] {
+            let line = ContentLine(group: nil, name: "TEL",
+                                   parameters: [Parameter(name: "X-P", value: value)], value: "555")
+            let text = ContentLineSerializer().serialize([line], version: .v2_1)
+            let back = try ContentLineParser().parse(text, version: .v2_1)
+            XCTAssertEqual(back.first?.parameters, [Parameter(name: "X-P", value: value)], value)
+        }
+    }
+
     func testNonAsciiParameterValueParses() throws {
         let vcard = try VCard(text: "BEGIN:VCARD\r\nVERSION:4.0\r\nX-A;P=\"é=ü\":v\r\nEND:VCARD\r\n")
         XCTAssertEqual(vcard.properties.last?.parameters, [Parameter(name: "P", value: "é=ü")])
