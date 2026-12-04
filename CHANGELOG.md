@@ -25,6 +25,18 @@ All notable changes to swift-vcard are listed here.
 - Line folding works on unicode scalars, so a grapheme cluster longer than 75
   octets can be folded.
 - Parameter parsing no longer indexes a token with another string's index.
+- Content lines and xCard are scanned by unicode scalar: a `:`, `;`, quote or
+  XML markup character followed by a combining mark is still that character.
+- 2.1 quoted-printable decoding no longer traps on a trailing `=` or an `=`
+  followed by a combining mark; a trailing soft break ends the value.
+- 2.1 quoted-printable values are written with `=` soft line breaks (never
+  white-space folds, which could drop an `=` or split an `=XX` escape), and
+  joining many soft-broken lines is linear instead of quadratic.
+- `VCard.parseAll(text:)` no longer ends a card at a folded line that reads
+  `END:VCARD`.
+- xCard attribute values escape quotes and line breaks; xCard parameters are
+  read in a fixed (sorted) order.
+- `PID` lists are written without quotes, like `TYPE`.
 
 ### Added
 

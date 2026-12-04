@@ -92,4 +92,10 @@ final class UnicodeRobustnessTests: XCTestCase {
         XCTAssertEqual(card.properties.last?.value.count, 90_000)
         XCTAssertLessThan(Date().timeIntervalSince(start), 5)
     }
+
+    func testPidListIsWrittenUnquoted() throws {
+        let text = "BEGIN:VCARD\r\nVERSION:4.0\r\nTEL;PID=1.1,2.1:tel:+1-555\r\nEND:VCARD\r\n"
+        let out = try VCard(text: text).serialize()
+        XCTAssertTrue(out.contains("TEL;PID=1.1,2.1:tel:+1-555"), out)
+    }
 }

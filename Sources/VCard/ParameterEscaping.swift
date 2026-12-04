@@ -41,13 +41,16 @@ enum ParameterEscaping {
         return String(out)
     }
 
+    private static let listParameters: Set<String> = ["TYPE", "PID"]
+
     /// Whether a (decoded) parameter value must be written in double quotes.
-    /// `TYPE` is a list whose commas separate labels, so commas do not force
-    /// quotes there; in every other parameter a comma would split the value.
+    /// `TYPE` and `PID` are lists whose commas separate items (RFC 6350
+    /// section 5), so commas do not force quotes there; in every other
+    /// parameter a comma would split the value.
     static func needsQuotes(_ value: String, parameterName: String) -> Bool {
         for scalar in value.unicodeScalars {
             if scalar == ";" || scalar == ":" { return true }
-            if scalar == "," && parameterName.uppercased() != "TYPE" { return true }
+            if scalar == "," && !Self.listParameters.contains(parameterName.uppercased()) { return true }
         }
         return false
     }
