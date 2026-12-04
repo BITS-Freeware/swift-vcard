@@ -18,8 +18,10 @@ All notable changes to swift-vcard are listed here.
   non-ASCII values to 2.1 no longer erases them (adds `CHARSET=UTF-8`).
 - Parameter values are escaped with RFC 6868 carets and quoted only when
   needed (`TYPE=home,work` is no longer written as `TYPE="home,work"`).
-- jCard parser throws on out-of-range integers, null/non-numeric floats and
-  non-string array members instead of writing wrong values.
+- jCard parser throws on out-of-range integers (including below `Int.min`,
+  which Foundation on Linux casts to a wrong value), `true` given as an
+  integer, null/non-numeric floats and non-string array members instead of
+  writing wrong values.
 - jCard serializer no longer traps on non-finite floats and no longer turns
   malformed integers into `0`.
 - Line folding works on unicode scalars, so a grapheme cluster longer than 75

@@ -40,6 +40,21 @@ final class HostileInputTests: XCTestCase {
         }
     }
 
+    func testJCardIntegerBelowIntMinThrows() {
+        for literal in ["-9223372036854775809", "-9223372036854775810", "-18446744073709551616", "true"] {
+            let json = "[\"vcard\",[[\"x-n\",{},\"integer\",\(literal)]]]"
+            XCTAssertThrowsError(try VCard.parseJCard(json), literal)
+        }
+    }
+
+    func testJCardIntegerEdgesParseExactly() throws {
+        for literal in ["-9223372036854775808", "9223372036854775807", "9007199254740993", "-0"] {
+            let json = "[\"vcard\",[[\"x-n\",{},\"integer\",\(literal)]]]"
+            let expected = literal == "-0" ? "0" : literal
+            XCTAssertEqual(try VCard.parseJCard(json).properties.last?.value, expected)
+        }
+    }
+
     func testJCardFloatNullThrows() {
         XCTAssertThrowsError(try VCard.parseJCard("[\"vcard\",[[\"x-f\",{},\"float\",null]]]"))
     }

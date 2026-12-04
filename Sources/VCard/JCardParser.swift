@@ -157,6 +157,22 @@ public enum JCardParser {
 
     // MARK: - Value
 
+    /// A JSON number as an `Int`, only when it is a whole number that `Int`
+    /// holds exactly. Reads the number's text instead of casting: on Linux,
+    /// Foundation casts a number below `Int.min` to a wrong value, and a JSON
+    /// `true` casts to 1. A number written with a fraction or exponent
+    /// (`1.0`, `1E2`) is accepted when its value is a whole number up to
+    /// 2^53, where a `Double` is exact.
+    private static func exactInteger(_ value: Any) -> Int? {
+        guard let number = value as? NSNumber,
+              String(cString: number.objCType) != "c" else { return nil }
+        let text = number.stringValue
+        if let int = Int(text) { return int }
+        guard let double = Double(text), double == double.rounded(),
+              abs(double) <= 9_007_199_254_740_992 else { return nil }
+        return Int(double)
+    }
+
     /// `values` holds the elements after the type: one for ordinary
     /// properties, one per list item for `CATEGORIES`/`NICKNAME`.
     private static func parseValue(_ values: [Any], propertyName: String,
@@ -179,7 +195,7 @@ public enum JCardParser {
             }
             return bool ? "true" : "false"
         case .integer:
-            guard let int = value as? Int else {
+            guard let int = exactInteger(value) else {
                 throw VCardError.invalidFormat("jCard integer value is not an integer in range")
             }
             return String(int)
