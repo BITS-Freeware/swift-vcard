@@ -31,7 +31,7 @@ final class ContentLineTests: XCTestCase {
 
     func testUnfold21SoftBreak() throws {
         // 2.1 quoted-printable soft break: trailing "=" joins without space.
-        let raw = "NOTE:part1=\r\npart2"
+        let raw = "NOTE;ENCODING=QUOTED-PRINTABLE:part1=\r\npart2"
         let lines = try parser.parse(raw, version: .v2_1)
         XCTAssertEqual(lines.count, 1)
         XCTAssertEqual(lines[0].value, "part1part2")
@@ -89,7 +89,7 @@ final class ContentLineTests: XCTestCase {
     // MARK: - Escaping (3.0/4.0)
 
     func testUnescape30() throws {
-        let raw = "ADR:123 Main St\\, Apt 4\\; Springfield\\; IL\\; 62704"
+        let raw = "NOTE:123 Main St\\, Apt 4\\; Springfield\\; IL\\; 62704"
         let lines = try parser.parse(raw, version: .v4_0)
         XCTAssertEqual(lines[0].value, "123 Main St, Apt 4; Springfield; IL; 62704")
     }
@@ -108,7 +108,7 @@ final class ContentLineTests: XCTestCase {
 
     func test21QuotedPrintableDecoding() throws {
         // "=E9" is é in ISO-8859-1.
-        let raw = "FN;CHARSET=ISO-8859-1:Joa=E7n"
+        let raw = "FN;ENCODING=QUOTED-PRINTABLE;CHARSET=ISO-8859-1:Joa=E7n"
         let lines = try parser.parse(raw, version: .v2_1)
         XCTAssertEqual(lines[0].value, "Joa\u{00E7}n")
     }
@@ -120,7 +120,7 @@ final class ContentLineTests: XCTestCase {
     }
 
     func test21QuotedEquals() throws {
-        let raw = "NOTE:a=3Db"
+        let raw = "NOTE;ENCODING=QUOTED-PRINTABLE:a=3Db"
         let lines = try parser.parse(raw, version: .v2_1)
         XCTAssertEqual(lines[0].value, "a=b")
     }
@@ -144,7 +144,7 @@ final class ContentLineTests: XCTestCase {
     }
 
     func testRoundTrip21() throws {
-        let raw = "FN;CHARSET=ISO-8859-1:Joa=E7n\r\nTEL;TYPE=HOME:+15551234567"
+        let raw = "FN;ENCODING=QUOTED-PRINTABLE;CHARSET=ISO-8859-1:Joa=E7n\r\nTEL;TYPE=HOME:+15551234567"
         let lines = try parser.parse(raw, version: .v2_1)
         let out = serializer.serialize(lines, version: .v2_1)
         let again = try parser.parse(out, version: .v2_1)

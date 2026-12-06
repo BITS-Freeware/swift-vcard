@@ -1,8 +1,12 @@
+import Foundation
+
 /// A structured `N` (name) value.
 ///
 /// The five components are family, given, additional names, honorifics and
-/// suffixes. The additional, honorific and suffix components are lists, so
-/// their raw text is a comma-separated string.
+/// suffixes. The additional, honorific and suffix components are lists.
+/// Every component is held unescaped; `value` and `init?(value:)` use the
+/// raw escaped form, where `;` separates components, `,` separates list
+/// items and a backslash escapes a separator that is part of the text.
 public struct Name: Sendable, Equatable {
     public var family: String
     public var given: String
@@ -24,28 +28,29 @@ public struct Name: Sendable, Equatable {
         self.suffix = suffix
     }
 
-    /// Parses a raw `N` value. The value is split on the first four
-    /// semicolons so the final component (suffix) may itself contain
-    /// commas. Returns nil when the value does not have exactly five
-    /// components.
+    /// Parses a raw (still escaped) `N` value. The value is split on its
+    /// unescaped semicolons, then every component is unescaped; the list
+    /// components are split on unescaped commas first. Returns nil when the
+    /// value does not have exactly five components.
     public init?(value: String) {
-        let fields = splitFirst(value, on: ";", maxParts: 5)
+        let fields = VCardText.splitUnescaped(value, on: ";")
         guard fields.count == 5 else { return nil }
-        self.family = fields[0]
-        self.given = fields[1]
+        self.family = VCardText.unescape(fields[0])
+        self.given = VCardText.unescape(fields[1])
         self.additional = splitList(fields[2])
         self.honorific = splitList(fields[3])
         self.suffix = splitList(fields[4])
     }
 
-    /// The raw value with the five components joined by `;`.
+    /// The raw value: five components joined by `;`, each component (and
+    /// each list item) escaped separately.
     public var value: String {
         [
-            family,
-            given,
-            additional.joined(separator: ","),
-            honorific.joined(separator: ","),
-            suffix.joined(separator: ","),
+            VCardText.escape(family),
+            VCardText.escape(given),
+            joinList(additional),
+            joinList(honorific),
+            joinList(suffix),
         ].joined(separator: ";")
     }
 }
@@ -53,7 +58,8 @@ public struct Name: Sendable, Equatable {
 /// A structured `ADR` (address) value.
 ///
 /// The seven components are post office box, extended address, street,
-/// locality, region, postal code and country.
+/// locality, region, postal code and country. Every component is held
+/// unescaped; `value` and `init?(value:)` use the raw escaped form.
 public struct Address: Sendable, Equatable {
     public var pobox: String
     public var extended: String
@@ -81,51 +87,41 @@ public struct Address: Sendable, Equatable {
         self.country = country
     }
 
-    /// Parses a raw `ADR` value. The value is split on the first six
-    /// semicolons so the final component (country) may itself contain
-    /// commas. Returns nil when the value does not have exactly seven
-    /// components.
+    /// Parses a raw (still escaped) `ADR` value. The value is split on its
+    /// unescaped semicolons and each component is then unescaped. Returns
+    /// nil when the value does not have exactly seven components.
     public init?(value: String) {
-        let fields = splitFirst(value, on: ";", maxParts: 7)
+        let fields = VCardText.splitUnescaped(value, on: ";")
         guard fields.count == 7 else { return nil }
-        self.pobox = fields[0]
-        self.extended = fields[1]
-        self.street = fields[2]
-        self.locality = fields[3]
-        self.region = fields[4]
-        self.postalCode = fields[5]
-        self.country = fields[6]
+        let text = fields.map(VCardText.unescape)
+        self.pobox = text[0]
+        self.extended = text[1]
+        self.street = text[2]
+        self.locality = text[3]
+        self.region = text[4]
+        self.postalCode = text[5]
+        self.country = text[6]
     }
 
-    /// The raw value with the seven components joined by `;`.
+    /// The raw value: seven components joined by `;`, each escaped
+    /// separately.
     public var value: String {
-        [pobox, extended, street, locality, region, postalCode, country]
-            .joined(separator: ";")
+        VCardText.join([pobox, extended, street, locality, region, postalCode, country],
+                       separator: ";")
     }
 }
 
 // MARK: - Shared helpers
 
-/// Splits `s` on the first `maxParts - 1` occurrences of `separator`,
-/// keeping the remainder (including any further separators) as the final
-/// part. Returns `maxParts` parts when there are at least `maxParts - 1`
-/// separators, and fewer when there are not.
-private func splitFirst(_ s: String, on separator: Character, maxParts: Int) -> [String] {
-    var parts: [String] = []
-    var rest = s
-    while parts.count < maxParts - 1 {
-        guard let index = rest.firstIndex(of: separator) else { break }
-        parts.append(String(rest[..<index]))
-        rest = String(rest[rest.index(after: index)...])
-    }
-    parts.append(rest)
-    return parts
-}
-
-/// Splits a comma-separated list component, trimming surrounding spaces.
-/// An empty component yields an empty list.
+/// Splits a raw list component on unescaped commas, trimming surrounding
+/// spaces and unescaping each item. An empty component yields an empty list.
 private func splitList(_ s: String) -> [String] {
     guard !s.isEmpty else { return [] }
-    return s.split(separator: ",", omittingEmptySubsequences: false)
-        .map { $0.trimmingCharacters(in: .whitespaces) }
+    return VCardText.splitUnescaped(s, on: ",")
+        .map { VCardText.unescape($0.trimmingCharacters(in: .whitespaces)) }
+}
+
+/// Joins list items with commas, escaping each item.
+private func joinList(_ items: [String]) -> String {
+    items.map(VCardText.escape).joined(separator: ",")
 }

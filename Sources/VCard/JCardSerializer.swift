@@ -29,6 +29,17 @@ public enum JCardSerializer {
         let name = property.name.lowercased()
         let params = serializeParameters(property)
         let type = typeIdentifier(of: property)
+        if let separator = textListSeparator(of: property) {
+            // Components of ORG/GENDER and items of CATEGORIES/NICKNAME.
+            let parts = VCardText.components(property.value, separator: separator)
+            var array: [Any] = [name, params, type]
+            if separator == "," {
+                array.append(contentsOf: parts as [Any])
+            } else {
+                array.append(parts.count == 1 ? parts[0] as Any : parts as Any)
+            }
+            return array
+        }
         let value = serializeValue(property)
         return [name, params, type, value]
     }
@@ -91,9 +102,13 @@ public enum JCardSerializer {
         case .boolean:
             return property.value.lowercased() == "true"
         case .integer:
-            return Int(property.value) ?? 0
+            // Out-of-range or malformed numbers are written as the original
+            // text rather than as a made-up number.
+            if let int = Int(property.value) { return int }
+            return property.value
         case .float:
-            return Double(property.value) ?? 0
+            if let double = Double(property.value), double.isFinite { return double }
+            return property.value
         default:
             // text, uri, base64, date, dateTime, dateTimeStamp, time
             return ValueFormat.toExtended(property.value, representation: representation)
@@ -134,7 +149,13 @@ public enum JCardSerializer {
     // MARK: - JSON encoding
 
     private static func encode(_ value: Any) -> String {
-        let data = try! JSONSerialization.data(withJSONObject: value, options: [.sortedKeys])
-        return String(data: data, encoding: .utf8) ?? "null"
+        // Every value built above is a string, a finite number, a bool, an
+        // array or a dictionary of those, which JSONSerialization accepts;
+        // the fallback keeps a future mistake from trapping.
+        guard JSONSerialization.isValidJSONObject(value),
+              let data = try? JSONSerialization.data(withJSONObject: value, options: [.sortedKeys]) else {
+            return "[\"vcard\",[]]"
+        }
+        return String(data: data, encoding: .utf8) ?? "[\"vcard\",[]]"
     }
 }
