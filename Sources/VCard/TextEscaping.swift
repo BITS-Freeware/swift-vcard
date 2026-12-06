@@ -79,15 +79,38 @@ enum VCardText {
         return String(result)
     }
 
-    /// Adds backslash escapes for one text component.
+    /// Adds backslash escapes for one text component. A line break (CRLF,
+    /// LF or a lone CR) becomes `\n`, so it can never start a new line.
     static func escape(_ value: String) -> String {
         var result = String.UnicodeScalarView()
+        var afterCR = false
         for scalar in value.unicodeScalars {
+            defer { afterCR = scalar == "\r" }
             switch scalar {
             case "\\": result.append(contentsOf: "\\\\".unicodeScalars)
+            case "\r": result.append(contentsOf: "\\n".unicodeScalars)
+            case "\n" where afterCR: break
             case "\n": result.append(contentsOf: "\\n".unicodeScalars)
             case ",": result.append(contentsOf: "\\,".unicodeScalars)
             case ";": result.append(contentsOf: "\\;".unicodeScalars)
+            default: result.append(scalar)
+            }
+        }
+        return String(result)
+    }
+
+    /// Escapes only the line breaks in an already-escaped (raw) value, such
+    /// as a structured property's stored text, so that writing it cannot
+    /// add a content line. Existing backslash escapes are left alone.
+    static func escapeLineBreaks(_ raw: String) -> String {
+        var result = String.UnicodeScalarView()
+        var afterCR = false
+        for scalar in raw.unicodeScalars {
+            defer { afterCR = scalar == "\r" }
+            switch scalar {
+            case "\r": result.append(contentsOf: "\\n".unicodeScalars)
+            case "\n" where afterCR: break
+            case "\n": result.append(contentsOf: "\\n".unicodeScalars)
             default: result.append(scalar)
             }
         }

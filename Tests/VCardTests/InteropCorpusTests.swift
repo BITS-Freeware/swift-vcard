@@ -112,6 +112,16 @@ final class InteropCorpusTests: XCTestCase {
         FN:O'Neil, "The Great"
         N:O'Neil;The Great;;;
         NOTE:Works with; commas, and "quotes"
+        ORG:Comma, Inc.; R&D
+        END:VCARD
+        """),
+
+        // 6b. The same card with the comma in ORG escaped, as RFC 6350 asks.
+        Entry(name: "special-chars-escaped", isV4: true, text: """
+        BEGIN:VCARD
+        VERSION:4.0
+        FN:O'Neil, "The Great"
+        N:O'Neil;The Great;;;
         ORG:Comma\\, Inc.; R&D
         END:VCARD
         """),
@@ -308,6 +318,7 @@ final class InteropCorpusTests: XCTestCase {
     /// because a version conversion legitimately rewrites both.
     private func assertSameProperties(_ a: [Property], _ b: [Property],
                                       normalizeVersion: Bool = false,
+                                      byComponents: Bool = false,
                                       file: StaticString = #filePath,
                                       line: UInt = #line) {
         XCTAssertEqual(a.count, b.count, "property count differs", file: file, line: line)
@@ -316,6 +327,12 @@ final class InteropCorpusTests: XCTestCase {
             XCTAssertEqual(x.name, y.name, file: file, line: line)
             if x.name == "VERSION" && normalizeVersion {
                 // VERSION is rewritten by the conversion; skip the value.
+            } else if byComponents, let sep = VCardText.componentSeparator(of: x.name) {
+                // jCard and xCard carry components, not escapes, so an
+                // unescaped comma in ORG comes back escaped: compare meaning.
+                XCTAssertEqual(VCardText.components(x.value, separator: sep),
+                               VCardText.components(y.value, separator: sep),
+                               file: file, line: line)
             } else {
                 XCTAssertEqual(x.value, y.value, file: file, line: line)
             }
@@ -346,14 +363,14 @@ final class InteropCorpusTests: XCTestCase {
     private func roundTripJCard(_ text: String) throws {
         let first = try VCard(text: text)
         let second = try VCard.parseJCard(first.serializeJCard())
-        assertSameProperties(first.properties, second.properties)
+        assertSameProperties(first.properties, second.properties, byComponents: true)
     }
 
     /// text -> xCard -> text: property sequence stable (4.0 only).
     private func roundTripXCard(_ text: String) throws {
         let first = try VCard(text: text)
         let second = try VCard.parseXCard(first.serializeXCard())
-        assertSameProperties(first.properties, second.properties)
+        assertSameProperties(first.properties, second.properties, byComponents: true)
     }
 
     /// 4.0 -> 3.0 text -> 4.0: the property sequence must survive the
@@ -366,7 +383,7 @@ final class InteropCorpusTests: XCTestCase {
         let as30 = first.serialize(version: .v3_0)
         let back = try VCard(text: as30)
         assertSameProperties(first.properties, back.properties,
-                             normalizeVersion: true)
+                             normalizeVersion: true, byComponents: true)
     }
 
     func testCorpusParsesConvertsAndRoundTrips() throws {

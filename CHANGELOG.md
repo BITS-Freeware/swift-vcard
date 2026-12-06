@@ -6,6 +6,7 @@ All notable changes to swift-vcard are listed here.
 
 ### Fixed
 
+- A line break in a structured value (`N`, `ADR`, `ORG`, `NICKNAME`, ...) is escaped as `\n` when writing 3.0 and 4.0, so a value can no longer add a content line. A lone CR in any text value is escaped the same way.
 - `N`, `ADR`, `ORG`, `GENDER`, `GEO`, `CATEGORIES` and `NICKNAME` round-trip:
   separators are no longer escaped on output, and escaped separators stay
   inside their component on input. jCard and xCard export and import use the

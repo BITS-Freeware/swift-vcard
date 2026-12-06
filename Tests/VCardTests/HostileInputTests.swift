@@ -220,6 +220,24 @@ final class HostileInputTests: XCTestCase {
         XCTAssertEqual(try fine.serializeStrict(), fine.serialize())
     }
 
+    func testLineBreaksInValuesCannotAddLines() throws {
+        // Structured values are written as stored, so their line breaks must
+        // still be escaped; a lone CR also ends a line on re-parse.
+        for name in ["ORG", "NICKNAME", "N", "ADR", "NOTE"] {
+            for value in ["x\nEMAIL:evil@example.com", "x\r\nEMAIL:evil@example.com",
+                          "x\rEMAIL:evil@example.com"] {
+                let card = VCard(properties: [Property(group: nil, name: "FN", parameters: [], value: "A"),
+                                              Property(group: nil, name: name, parameters: [], value: value)])
+                for version in [VCardVersion.v3_0, .v4_0] {
+                    let text = card.serialize(version: version)
+                    let back = try VCard(text: text)
+                    XCTAssertFalse(back.properties.contains { $0.name == "EMAIL" }, "\(name) \(version)")
+                    XCTAssertEqual(back.properties.filter { $0.name == name }.count, 1, "\(name) \(version)")
+                }
+            }
+        }
+    }
+
     func testNonAsciiParameterValueParses() throws {
         let vcard = try VCard(text: "BEGIN:VCARD\r\nVERSION:4.0\r\nX-A;P=\"é=ü\":v\r\nEND:VCARD\r\n")
         XCTAssertEqual(vcard.properties.last?.parameters, [Parameter(name: "P", value: "é=ü")])

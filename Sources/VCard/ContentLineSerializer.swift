@@ -67,7 +67,7 @@ public struct ContentLineSerializer: Sendable {
         if version == .v2_1 {
             (value, parameters) = encodeValue21(line.value, parameters: parameters)
         } else if VCardText.isStructuredProperty(line.name) {
-            value = line.value
+            value = VCardText.escapeLineBreaks(line.value)
         } else {
             value = VCardText.escape(line.value)
         }
