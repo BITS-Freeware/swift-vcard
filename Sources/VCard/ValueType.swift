@@ -1,253 +1,120 @@
-import Foundation
-
-/// The value type of a vCard property, per RFC 6350 Section 6.1.
-///
-/// The type is read from the `VALUE` parameter when present, or from a
-/// property-name default otherwise. `unknown` is used for `X-` properties
-/// and unrecognized types; it behaves like `text`.
-public enum ValueType: Sendable, Equatable, Hashable {
+/// The type of a property's value (RFC 6350 section 4).
+public enum ValueType: Sendable, Hashable {
     case text
-    case structuredText
+    case uri
     case date
+    case time
     case dateTime
     case dateAndOrTime
-    case time
-    case dateTimeStamp
-    case uri
-    case uriOrTel
-    case telPi
-    case telUri
-    case uriOrTelPi
+    case timestamp
     case boolean
     case integer
     case float
-    case languageTag
-    case calAddress
-    case carD
-    case base64
     case utcOffset
-    case unknown
+    case languageTag
+    /// Any other `VALUE`, by its lowercase name.
+    case other(String)
 
-    /// Parses a `VALUE` parameter value or type identifier (case-insensitive).
-    public init?(valueString: String) {
-        switch valueString.uppercased() {
-        case "TEXT": self = .text
-        case "STRUCTURED-TEXT": self = .structuredText
-        case "DATE": self = .date
-        case "DATE-TIME": self = .dateTime
-        case "DATE-AND-OR-TIME": self = .dateAndOrTime
-        case "TIME": self = .time
-        case "DATE-TIME-STAMP", "TIMESTAMP": self = .dateTimeStamp
-        case "URI": self = .uri
-        case "URI-OR-TEL": self = .uriOrTel
-        case "TEL-PI": self = .telPi
-        case "TEL-URI": self = .telUri
-        case "URI-OR-TEL-PI": self = .uriOrTelPi
-        case "BOOLEAN": self = .boolean
-        case "INTEGER": self = .integer
-        case "FLOAT": self = .float
-        case "LANGUAGE-TAG": self = .languageTag
-        case "CAL-ADDRESS": self = .calAddress
-        case "CAR-D": self = .carD
-        case "BASE64": self = .base64
-        case "UTC-OFFSET": self = .utcOffset
-        default: return nil
+    /// The type that a `VALUE` parameter (in any case) names.
+    public init(_ identifier: String) {
+        switch identifier.lowercased() {
+        case "text": self = .text
+        case "uri": self = .uri
+        case "date": self = .date
+        case "time": self = .time
+        case "date-time": self = .dateTime
+        case "date-and-or-time": self = .dateAndOrTime
+        case "timestamp": self = .timestamp
+        case "boolean": self = .boolean
+        case "integer": self = .integer
+        case "float": self = .float
+        case "utc-offset": self = .utcOffset
+        case "language-tag": self = .languageTag
+        case let name: self = .other(name)
         }
     }
 
-    /// The `VALUE` parameter value / type identifier for this type.
-    public var valueString: String {
+    /// The lowercase name of the type, as jCard and xCard write it.
+    public var identifier: String {
         switch self {
-        case .text: return "TEXT"
-        case .structuredText: return "STRUCTURED-TEXT"
-        case .date: return "DATE"
-        case .dateTime: return "DATE-TIME"
-        case .dateAndOrTime: return "DATE-AND-OR-TIME"
-        case .time: return "TIME"
-        case .dateTimeStamp: return "DATE-TIME-STAMP"
-        case .uri: return "URI"
-        case .uriOrTel: return "URI-OR-TEL"
-        case .telPi: return "TEL-PI"
-        case .telUri: return "TEL-URI"
-        case .uriOrTelPi: return "URI-OR-TEL-PI"
-        case .boolean: return "BOOLEAN"
-        case .integer: return "INTEGER"
-        case .float: return "FLOAT"
-        case .languageTag: return "LANGUAGE-TAG"
-        case .calAddress: return "CAL-ADDRESS"
-        case .carD: return "CAR-D"
-        case .base64: return "BASE64"
-        case .utcOffset: return "UTC-OFFSET"
-        case .unknown: return "TEXT"
+        case .text: return "text"
+        case .uri: return "uri"
+        case .date: return "date"
+        case .time: return "time"
+        case .dateTime: return "date-time"
+        case .dateAndOrTime: return "date-and-or-time"
+        case .timestamp: return "timestamp"
+        case .boolean: return "boolean"
+        case .integer: return "integer"
+        case .float: return "float"
+        case .utcOffset: return "utc-offset"
+        case .languageTag: return "language-tag"
+        case .other(let name): return name
+        }
+    }
+
+    /// The type that the values of a property have without a `VALUE`
+    /// parameter, or `nil` for a property that no vCard RFC defines.
+    ///
+    /// Covers RFC 6350 and its extensions (RFC 6474, 6715, 8605, and 9554),
+    /// and the text properties that only 3.0 and 2.1 have.
+    public static func defaultType(for propertyName: String) -> ValueType? {
+        switch propertyName.uppercased() {
+        case "ADR", "CATEGORIES", "CLIENTPIDMAP", "EMAIL", "FN", "GENDER", "KIND", "N", "NICKNAME",
+             "NOTE", "ORG", "PRODID", "ROLE", "TEL", "TITLE", "TZ", "VERSION", "XML",
+             "BIRTHPLACE", "DEATHPLACE", "EXPERTISE", "HOBBY", "INTEREST", "GRAMGENDER", "PRONOUNS",
+             "AGENT", "CLASS", "LABEL", "MAILER", "NAME", "PROFILE", "SORT-STRING":
+            return .text
+        case "CALADRURI", "CALURI", "FBURL", "GEO", "IMPP", "KEY", "LOGO", "MEMBER", "PHOTO",
+             "RELATED", "SOUND", "SOURCE", "UID", "URL",
+             "CONTACT-URI", "ORG-DIRECTORY", "SOCIALPROFILE":
+            return .uri
+        case "ANNIVERSARY", "BDAY", "DEATHDATE":
+            return .dateAndOrTime
+        case "CREATED", "REV":
+            return .timestamp
+        case "LANG", "LANGUAGE":
+            return .languageTag
+        default:
+            return nil
         }
     }
 }
 
-/// The shape a value takes in jCard (JSON) and xCard (XML).
-///
-/// Derived from `ValueType` plus the property name. `text` is the safe
-/// default for unknown types.
-public enum ValueRepresentation: Sendable, Equatable {
+/// How `Property.value` holds a property's value.
+enum ValueForm: Equatable {
+    /// One text, without its backslash escapes.
     case text
-    case structuredName
-    case structuredAddress
-    case structuredOrg
-    case telPi
-    case base64
-    case date
-    case dateTime
-    case dateTimeStamp
-    case time
-    case boolean
-    case integer
-    case float
-    case uri
-    case vCalAddress
-    case carD
+    /// Text components with a separator between them (`;`, and `,` inside a
+    /// component), as written, with their backslash escapes.
+    case structured
+    /// A list of texts with commas between them, as written, with their
+    /// backslash escapes.
+    case list
+    /// Anything else, as written. No escaping applies.
+    case raw
 
-    /// Derives the representation from a value type and property name.
-    init(valueType: ValueType, propertyName: String) {
-        switch valueType {
-        case .structuredText:
-            switch propertyName.uppercased() {
-            case "N": self = .structuredName
-            case "ADR": self = .structuredAddress
-            default: self = .text
-            }
-        case .telPi:
-            self = .telPi
-        case .base64:
-            self = .base64
-        case .date:
-            self = .date
-        case .dateTime:
-            self = .dateTime
-        case .dateTimeStamp:
-            self = .dateTimeStamp
-        case .time:
-            self = .time
-        case .boolean:
-            self = .boolean
-        case .integer:
-            self = .integer
-        case .float:
-            self = .float
-        case .uri, .uriOrTel, .telUri, .uriOrTelPi:
-            self = .uri
-        case .calAddress:
-            self = .vCalAddress
-        case .carD:
-            self = .carD
-        case .text, .languageTag, .dateAndOrTime, .utcOffset, .unknown:
-            self = .text
+    init(propertyName: String, valueParameter: String?) {
+        let known = ValueType.defaultType(for: propertyName)
+        let type = valueParameter.map { ValueType($0) } ?? known
+        guard known != nil, type == .text else {
+            // For a property that this library doesn't know, a text may be a
+            // list or have components, so it stays as written too.
+            self = .raw
+            return
+        }
+        switch propertyName.uppercased() {
+        case "N", "ADR", "ORG", "GENDER": self = .structured
+        case "CATEGORIES", "NICKNAME": self = .list
+        case "CLIENTPIDMAP": self = .raw
+        default: self = .text
         }
     }
 }
 
-/// The default value type for a property name, per RFC 6350 Section 6.1.
-///
-/// Note: for structured-text properties (N, ADR, ORG) the default is
-/// `structuredText`; the jCard/xCard type identifier for these is
-/// "text" (handled by `typeIdentifier`). Properties not in the table
-/// default to `text`.
-public func defaultValueType(for propertyName: String) -> ValueType {
-    switch propertyName.uppercased() {
-    case "N", "ADR", "ORG": return .structuredText
-    case "TEL": return .telPi
-    case "EMAIL": return .text
-    case "IMPP": return .uri
-    case "URL": return .uri
-    case "GEO": return .uri
-    case "KEY": return .uri
-    case "SOURCE": return .uri
-    case "PHOTO": return .uri
-    case "LOGO": return .uri
-    case "SOUND": return .uri
-    case "MEMBER": return .uri
-    case "RELATED": return .uri
-    case "UID": return .uri
-    case "FBURL": return .uri
-    case "CALADRURI": return .uri
-    case "CALURI": return .uri
-    case "BDAY": return .dateAndOrTime
-    case "ANNIVERSARY": return .dateAndOrTime
-    case "REV": return .dateTimeStamp
-    case "LANG": return .languageTag
-    case "TZ": return .utcOffset
-    default: return .text
-    }
-}
-
-/// Determines the value type of a property: from the `VALUE` parameter when
-/// present, otherwise from the property-name default.
-public func valueType(of property: Property) -> ValueType {
-    if let valueString = property.valueType,
-       let type = ValueType(valueString: valueString) {
-        return type
-    }
-    return defaultValueType(for: property.name)
-}
-
-/// Determines the value representation of a property.
-public func valueRepresentation(of property: Property) -> ValueRepresentation {
-    ValueRepresentation(valueType: valueType(of: property),
-                        propertyName: property.name)
-}
-
-/// The value representation for a property given its name and type
-/// identifier (as seen in jCard/xCard). N and ADR are always structured,
-/// regardless of the type identifier (which is "text" for them, per
-/// RFC 7095 Appendix B). Every other property derives its representation
-/// from the type identifier.
-public func representationFor(name propertyName: String, typeIdentifier: String) -> ValueRepresentation {
-    switch propertyName.uppercased() {
-    case "N": return .structuredName
-    case "ADR": return .structuredAddress
-    default:
-        let type = ValueType(valueString: typeIdentifier) ?? .unknown
-        return ValueRepresentation(valueType: type, propertyName: propertyName)
-    }
-}
-
-/// The jCard value representation for a property. TEL with `VALUE=tel-pi`
-/// is a tel-pi array; every other property uses the standard representation
-/// (which for TEL with `VALUE=uri` is `.uri`, a plain string).
-public func jcardRepresentation(of property: Property) -> ValueRepresentation {
-    if property.name.uppercased() == "TEL",
-       let valueString = property.valueType,
-       valueString.uppercased() == "TEL-PI" {
-        return .telPi
-    }
-    return valueRepresentation(of: property)
-}
-
-/// The jCard/xCard type identifier for a property: the `VALUE` parameter
-/// value when present, else the property-name default. Structured-text
-/// properties (N, ADR, ORG) use "text" (matching RFC 7095 Appendix B).
-public func typeIdentifier(of property: Property) -> String {
-    if let valueString = property.valueType {
-        return valueString.lowercased()
-    }
-    let name = property.name.uppercased()
-    switch name {
-    case "N", "ADR", "ORG": return "text"
-    case "TZ": return "utc-offset"
-    default:
-        return defaultValueType(for: name).valueString.lowercased()
-    }
-}
-
-/// The property-name default type identifier used by `typeIdentifier(of:)`
-/// when a property has no `VALUE` parameter. This is the exact inverse
-/// helper the jCard and xCard parsers use to decide whether to reconstruct
-/// a `VALUE` parameter: a `VALUE` parameter is present in the original vCard
-/// iff the type identifier differs from this default.
-public func typeIdentifierDefault(for propertyName: String) -> String {
-    let name = propertyName.uppercased()
-    switch name {
-    case "N", "ADR", "ORG": return "text"
-    case "TZ": return "utc-offset"
-    default:
-        return defaultValueType(for: name).valueString.lowercased()
+extension Array where Element == Parameter {
+    /// The value of the first parameter with this (uppercase) name.
+    func value(named name: String) -> String? {
+        first { $0.name.uppercased() == name }?.value
     }
 }

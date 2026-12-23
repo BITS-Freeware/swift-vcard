@@ -19,14 +19,18 @@ extension InteropCorpusTests {
             XCTAssertEqual(x.name, y.name, file: file, line: line)
             if x.name == "VERSION" && normalizeVersion {
                 // VERSION is rewritten by the conversion; skip the value.
-            } else if byComponents, let sep = VCardText.componentSeparator(of: x.name) {
+            } else if byComponents {
                 // jCard and xCard carry components, not escapes, so an
                 // unescaped comma in ORG comes back escaped: compare meaning.
-                XCTAssertEqual(VCardText.components(x.value, separator: sep),
-                               VCardText.components(y.value, separator: sep),
-                               file: file, line: line)
+                XCTAssertEqual(x.components, y.components, file: file, line: line)
             } else {
                 XCTAssertEqual(x.value, y.value, file: file, line: line)
+            }
+            var x = x
+            if byComponents, x.name == "TZ", y.valueType == "utc-offset", x.valueType == nil {
+                // jCard and xCard say that an offset is one.
+                x = Property(group: x.group, name: x.name,
+                             parameters: x.parameters + [Parameter(name: "VALUE", value: "utc-offset")], value: x.value)
             }
             let xs = normalized(x.parameters, normalizeVersion: normalizeVersion)
             let ys = normalized(y.parameters, normalizeVersion: normalizeVersion)

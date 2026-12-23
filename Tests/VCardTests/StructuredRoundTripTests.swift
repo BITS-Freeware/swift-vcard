@@ -98,7 +98,7 @@ final class StructuredRoundTripTests: XCTestCase {
     func testXCardExportUsesComponentsForEscapedAddress() throws {
         let vcard = try card(#"ADR:;;1 Main\; Suite 2;City;ST;12345;US"#)
         let xcard = vcard.serializeXCard()
-        XCTAssertTrue(xcard.contains("<STREET>1 Main; Suite 2</STREET>"), xcard)
+        XCTAssertTrue(xcard.contains("<street>1 Main; Suite 2</street>"), xcard)
         XCTAssertEqual(try VCard.parseXCard(xcard).serialize(), vcard.serialize())
     }
 

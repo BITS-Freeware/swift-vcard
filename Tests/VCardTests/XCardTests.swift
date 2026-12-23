@@ -8,8 +8,8 @@ import XCTest
 /// parameters, values, order). Byte-identity of the XML is not required.
 ///
 /// Parameter *order* within a property is not compared: xCard carries
-/// parameters as XML attributes, which are unordered, so the parser cannot
-/// recover the source order. The oracle therefore compares parameters as a
+/// parameters in the order of its schema, so the parser cannot recover the
+/// source order. The oracle therefore compares parameters as a
 /// set.
 ///
 /// The canonical RFC 6350 vCards are used because they exercise the hard
@@ -89,32 +89,35 @@ final class XCardRoundTripTests: XCTestCase {
         GEO;TYPE=work:geo:46.772673,-71.282945
         KEY;TYPE=work:
          http://www.viagenie.ca/simon.perreault/simon.asc
-        TZ:-0500
+        TZ;VALUE=utc-offset:-0500
         URL;TYPE=home:http://nomis80.org
         END:VCARD
         """
         try roundTripXCard(text)
     }
 
-    // A minimal xCard document (RFC 6351 section 2.1 shape) round-tripped
-    // through text. A real xCard always carries a version property, so one
-    // is included.
-    func testRoundTripMinimalXCard() throws {
+    // The author's card of RFC 6351 section 4, in part, through text.
+    func testRoundTripXCardThroughText() throws {
         let xml = """
         <?xml version="1.0" encoding="UTF-8"?>
-        <vCard xmlns="urn:ietf:params:xml:ns:vcard-4.0">
-          <VERSION>4.0</VERSION>
-          <FN>Simon Perreault</FN>
-          <N>
-            <FAMILY>Perreault</FAMILY>
-            <GIVEN>Simon</GIVEN>
-            <SUFFIX>ing. jr</SUFFIX>
-            <SUFFIX>M.Sc.</SUFFIX>
-          </N>
-          <BDAY>1979-02-03</BDAY>
-          <TEL type="work,voice" value="uri">tel:+1-418-656-9254;ext=102</TEL>
-          <EMAIL type="work">simon.perreault@viagenie.ca</EMAIL>
-        </vCard>
+        <vcards xmlns="urn:ietf:params:xml:ns:vcard-4.0">
+          <vcard>
+            <fn><text>Simon Perreault</text></fn>
+            <n>
+              <surname>Perreault</surname>
+              <given>Simon</given>
+              <additional/>
+              <prefix/>
+              <suffix>ing. jr</suffix>
+              <suffix>M.Sc.</suffix>
+            </n>
+            <bday><date>--0203</date></bday>
+            <tel>
+              <parameters><type><text>work</text><text>voice</text></type></parameters>
+              <uri>tel:+1-418-656-9254;ext=102</uri>
+            </tel>
+          </vcard>
+        </vcards>
         """
         try roundTripXCardFromXML(xml)
     }

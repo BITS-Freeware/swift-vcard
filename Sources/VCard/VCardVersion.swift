@@ -15,9 +15,9 @@ public enum VCardVersion: Sendable, Equatable, Hashable {
         }
     }
 
-    /// Parses a VERSION property value.
+    /// Parses a VERSION property value. Spaces around it do not count.
     public init?(versionString: String) {
-        switch versionString {
+        switch versionString.filter({ $0 != " " && $0 != "\t" }) {
         case "2.1": self = .v2_1
         case "3.0": self = .v3_0
         case "4.0": self = .v4_0

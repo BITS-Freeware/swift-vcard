@@ -4,33 +4,10 @@
 /// Structured properties (`N`, `ADR`, `ORG`, ...) cannot be unescaped as a
 /// whole: an escaped separator (`\;`, `\,`) belongs to its component, an
 /// unescaped one separates components. The content-line layer therefore keeps
-/// the raw escaped text for those properties (`isStructuredProperty`), and the
-/// helpers here split on unescaped separators first and unescape each
+/// the raw escaped text for those properties (`ValueForm`), and the helpers
+/// here split on unescaped separators first and unescape each
 /// component afterwards.
 enum VCardText {
-    /// Property names whose value is kept in its escaped (raw) form because
-    /// it holds several components: the semicolon-structured `N`, `ADR`,
-    /// `ORG`, `GENDER` and 3.0 `GEO`, and the comma-separated lists
-    /// `CATEGORIES` and `NICKNAME`.
-    static func isStructuredProperty(_ name: String) -> Bool {
-        switch name.uppercased() {
-        case "N", "ADR", "ORG", "GENDER", "GEO", "CATEGORIES", "NICKNAME":
-            return true
-        default:
-            return false
-        }
-    }
-
-    /// The separator that splits a structured property into components, or
-    /// nil when the property is not split (`GEO` is kept as one string).
-    static func componentSeparator(of name: String) -> Character? {
-        switch name.uppercased() {
-        case "N", "ADR", "ORG", "GENDER": return ";"
-        case "CATEGORIES", "NICKNAME": return ","
-        default: return nil
-        }
-    }
-
     /// Splits `raw` on every occurrence of `separator` that is not preceded
     /// by a backslash escape. The pieces keep their escapes. Works on unicode
     /// scalars so a backslash followed by a combining mark is still an escape.
@@ -82,36 +59,45 @@ enum VCardText {
     /// Adds backslash escapes for one text component. A line break (CRLF,
     /// LF or a lone CR) becomes `\n`, so it can never start a new line.
     static func escape(_ value: String) -> String {
-        var result = String.UnicodeScalarView()
-        var afterCR = false
-        for scalar in value.unicodeScalars {
-            defer { afterCR = scalar == "\r" }
-            switch scalar {
-            case "\\": result.append(contentsOf: "\\\\".unicodeScalars)
-            case "\r": result.append(contentsOf: "\\n".unicodeScalars)
-            case "\n" where afterCR: break
-            case "\n": result.append(contentsOf: "\\n".unicodeScalars)
-            case ",": result.append(contentsOf: "\\,".unicodeScalars)
-            case ";": result.append(contentsOf: "\\;".unicodeScalars)
-            default: result.append(scalar)
-            }
-        }
-        return String(result)
+        escape(value, separators: true)
     }
 
     /// Escapes only the line breaks in an already-escaped (raw) value, such
     /// as a structured property's stored text, so that writing it cannot
     /// add a content line. Existing backslash escapes are left alone.
     static func escapeLineBreaks(_ raw: String) -> String {
-        var result = String.UnicodeScalarView()
+        escape(raw, separators: false)
+    }
+
+    private static func escape(_ value: String, separators: Bool) -> String {
+        func isSpecial(_ byte: UInt8) -> Bool {
+            byte == 0x0A || byte == 0x0D || separators && (byte == 0x5C || byte == 0x2C || byte == 0x3B)
+        }
+        guard value.utf8.contains(where: isSpecial) else { return value }
+        // Bytes, because `append(contentsOf:)` of a `UnicodeScalarView`
+        // copies it.
+        var result: [UInt8] = []
+        result.reserveCapacity(value.utf8.count + 16)
         var afterCR = false
-        for scalar in raw.unicodeScalars {
-            defer { afterCR = scalar == "\r" }
-            switch scalar {
-            case "\r": result.append(contentsOf: "\\n".unicodeScalars)
-            case "\n" where afterCR: break
-            case "\n": result.append(contentsOf: "\\n".unicodeScalars)
-            default: result.append(scalar)
+        for byte in value.utf8 {
+            defer { afterCR = byte == 0x0D }
+            if byte == 0x0A, afterCR { continue }
+            if isSpecial(byte) { result.append(0x5C) }
+            result.append(byte == 0x0A || byte == 0x0D ? 0x6E : byte)
+        }
+        return String(decoding: result, as: UTF8.self)
+    }
+
+    /// Turns `\n` into a line break and leaves every other backslash.
+    static func unescapeLineBreaks(_ value: String) -> String {
+        guard value.utf8.contains(0x5C) else { return value }
+        var result = String.UnicodeScalarView()
+        for scalar in value.unicodeScalars {
+            if scalar == "n" || scalar == "N", result.last == "\\" {
+                result.removeLast()
+                result.append("\n")
+            } else {
+                result.append(scalar)
             }
         }
         return String(result)
@@ -126,18 +112,73 @@ enum VCardText {
     static func join(_ components: [String], separator: Character) -> String {
         components.map(escape).joined(separator: String(separator))
     }
-}
 
-/// The separator of a text-list property that jCard and xCard shape as
-/// components (`ORG`, `GENDER`) or as repeated items (`CATEGORIES`,
-/// `NICKNAME`), or nil for every other property (including these properties
-/// when their `VALUE` parameter says they are not text).
-func textListSeparator(of property: Property) -> Character? {
-    guard jcardRepresentation(of: property) == .text else { return nil }
-    switch property.name.uppercased() {
-    case "ORG", "GENDER", "CATEGORIES", "NICKNAME":
-        return VCardText.componentSeparator(of: property.name)
-    default:
-        return nil
+    /// Reads a URI. It has no escapes, but some writers (0.1.0 of this library
+    /// too) escape it like a text, and a URI never holds a backslash itself.
+    static func unescapeURI(_ value: String) -> String {
+        guard value.utf8.contains(0x5C) else { return value }
+        var result = String.UnicodeScalarView()
+        var escaped = false
+        for scalar in value.unicodeScalars {
+            if escaped {
+                if !",;:\\".unicodeScalars.contains(scalar) { result.append("\\") }
+                result.append(scalar)
+                escaped = false
+            } else if scalar == "\\" {
+                escaped = true
+            } else {
+                result.append(scalar)
+            }
+        }
+        if escaped { result.append("\\") }
+        return String(result)
+    }
+
+    /// The comma-separated items of a parameter value, such as `TYPE` labels.
+    static func labels(_ value: String) -> [String] {
+        value.split(separator: ",", omittingEmptySubsequences: false)
+            .map { String($0.drop { $0 == " " }.reversed().drop { $0 == " " }.reversed()) }
+    }
+
+    // MARK: - 2.1
+
+    /// Turns the components of a 2.1 value into the escaped form of the later
+    /// versions. In 2.1 a backslash escapes only a semicolon, and a comma has
+    /// no meaning.
+    static func componentsFromV21(_ value: String) -> String {
+        var components: [String] = []
+        var current = String.UnicodeScalarView()
+        for scalar in value.unicodeScalars {
+            if scalar == ";", current.last == "\\" {
+                current.removeLast()
+                current.append(scalar)
+            } else if scalar == ";" {
+                components.append(escape(String(current)))
+                current = String.UnicodeScalarView()
+            } else {
+                current.append(scalar)
+            }
+        }
+        components.append(escape(String(current)))
+        return components.joined(separator: ";")
+    }
+
+    /// The reverse of `componentsFromV21`. The items of a list inside a
+    /// component keep their commas. A backslash at the end of a component
+    /// gets a space after it, or it would escape the separator.
+    static func componentsToV21(_ value: String) -> String {
+        let components = splitUnescaped(value, on: ";").map(unescape)
+        var out = String.UnicodeScalarView()
+        for (i, component) in components.enumerated() {
+            if i > 0 {
+                if out.last == "\\" { out.append(" ") }
+                out.append(";")
+            }
+            for scalar in component.unicodeScalars {
+                if scalar == ";" { out.append("\\") }
+                out.append(scalar)
+            }
+        }
+        return String(out)
     }
 }

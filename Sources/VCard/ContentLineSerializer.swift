@@ -1,5 +1,3 @@
-import Foundation
-
 /// Thrown by the strict serializers when a card holds text that the target
 /// vCard version cannot represent.
 public enum VCardSerializationError: Error, Equatable {
@@ -12,15 +10,19 @@ public struct ContentLineSerializer: Sendable {
 
     /// Serializes content lines to raw text.
     ///
-    /// Values of the structured properties (`N`, `ADR`, `ORG`, `GENDER`,
-    /// `GEO`, `CATEGORIES`, `NICKNAME`) are written as stored, because the
-    /// parser keeps them in escaped form. Every other 3.0/4.0 value is
-    /// escaped here.
+    /// A text value is escaped here. Every other value is written as it is
+    /// stored, because the parser keeps it as it is written (see
+    /// `Property.value`).
     ///
     /// For 2.1, a value is quoted-printable encoded when it needs it (or
     /// already declares `ENCODING=QUOTED-PRINTABLE`); in that case the
     /// `ENCODING` parameter is added when missing, and `CHARSET=UTF-8` is
     /// added when the value is not US-ASCII and no usable charset was given.
+    ///
+    /// No text can add a line or change the structure of one. What a version
+    /// has no way to write is left out or replaced: a control character in a
+    /// value is left out, a character that can't be in a name becomes a `-`,
+    /// and in a 2.1 parameter value a `;`, `:` or line break becomes a space.
     ///
     /// - Parameter lines: the content lines to write.
     /// - Parameter version: the vCard version to write.
@@ -37,83 +39,47 @@ public struct ContentLineSerializer: Sendable {
     /// Serializes content lines to raw text like `serialize(_:version:)`,
     /// but throws instead of changing text that `version` cannot represent.
     ///
-    /// Today that is only a vCard 2.1 parameter value holding `;`, `:` or a
-    /// line break: 2.1 cannot quote or escape one, so `serialize(_:version:)`
-    /// writes those characters as spaces.
-    ///
     /// - Throws: `VCardSerializationError.unrepresentable`.
     public func serializeStrict(_ lines: [ContentLine], version: VCardVersion) throws -> String {
-        if version == .v2_1 {
-            for line in lines {
-                for p in line.parameters {
-                    if let value = p.value, value.unicodeScalars.contains(where: Self.isUnrepresentableIn21) {
-                        throw VCardSerializationError.unrepresentable(
-                            "\(line.fullName) parameter \(p.name) has a ';', ':' or line break, "
-                                + "which vCard 2.1 cannot write")
-                    }
+        for line in lines {
+            for name in [line.group, line.name].compactMap({ $0 }) + line.parameters.map(\.name)
+            where NameText.safe(name) != name || name.isEmpty {
+                throw VCardSerializationError.unrepresentable("\"\(name)\" can't be a name in a vCard")
+            }
+            for parameter in line.parameters {
+                guard let value = parameter.value else { continue }
+                if version == .v2_1, value.unicodeScalars.contains(where: { ";:\r\n".unicodeScalars.contains($0) }) {
+                    throw VCardSerializationError.unrepresentable(
+                        "\(line.fullName) parameter \(parameter.name) has a ';', ':' or line break, "
+                            + "which vCard 2.1 cannot write")
                 }
+                if NameText.hasControlCharacter(value) {
+                    throw VCardSerializationError.unrepresentable(
+                        "\(line.fullName) parameter \(parameter.name) has a control character")
+                }
+            }
+            // Quoted-printable text can have any character.
+            if version != .v2_1, NameText.hasControlCharacter(line.value) {
+                throw VCardSerializationError.unrepresentable("\(line.fullName) has a control character")
             }
         }
         return serialize(lines, version: version)
     }
 
-    private static func isUnrepresentableIn21(_ scalar: Unicode.Scalar) -> Bool {
-        scalar == ";" || scalar == ":" || scalar == "\r" || scalar == "\n"
-    }
-
     private func serializeLine(_ line: ContentLine, version: VCardVersion) -> String {
-        var parameters = line.parameters
-        let value: String
-        if version == .v2_1 {
-            (value, parameters) = encodeValue21(line.value, parameters: parameters)
-        } else if VCardText.isStructuredProperty(line.name) {
-            value = VCardText.escapeLineBreaks(line.value)
-        } else {
-            value = VCardText.escape(line.value)
+        var head = line.group.map { NameText.safe($0) + "." } ?? ""
+        head += NameText.safe(line.name)
+        let form = ValueForm(propertyName: line.name, valueParameter: line.parameterValue("VALUE"))
+        guard version == .v2_1 else {
+            let value = form == .text ? VCardText.escape(line.value) : VCardText.escapeLineBreaks(line.value)
+            head += parametersString(line.parameters, version: version)
+            return fold(head + ":" + NameText.withoutControlCharacters(value))
         }
-        var head = line.fullName
-        if !parameters.isEmpty {
-            head += parametersString(parameters, version: version)
-        }
-        if version == .v2_1, parameters.contains(where: ContentLineParser.isQuotedPrintableParameter) {
-            return foldQuotedPrintable(head: head + ":", value: value)
-        }
-        return fold(head + ":" + value)
-    }
-
-    /// Breaks a quoted-printable line with `=` soft line breaks, never inside
-    /// an `=XX` escape. White-space folding would corrupt such a value,
-    /// because a continuation line is read back without its first white
-    /// space character and a line ending in `=` would be read as a soft
-    /// break. A space that would start a continuation line is written as `=20`.
-    private func foldQuotedPrintable(head: String, value: String) -> String {
-        let limit = 75
-        var out = head
-        var lineLength = head.utf8.count
-        var tokens: [String] = []
-        var rest = Substring(value)
-        while let first = rest.first {
-            if first == "=", rest.count >= 3 {
-                tokens.append(String(rest.prefix(3)))
-                rest = rest.dropFirst(3)
-            } else {
-                tokens.append(String(first))
-                rest = rest.dropFirst()
-            }
-        }
-        for var token in tokens {
-            // Leave room for the "=" that ends a broken line.
-            if lineLength + token.utf8.count > limit - 1 {
-                out += "=\r\n"
-                lineLength = 0
-            }
-            if lineLength == 0, token == " " || token == "\t" {
-                token = token == " " ? "=20" : "=09"
-            }
-            out += token
-            lineLength += token.utf8.count
-        }
-        return out
+        let text = form == .structured ? VCardText.componentsToV21(line.value) : line.value
+        let (value, parameters) = encodeV21(text, parameters: line.parameters)
+        head += parametersString(parameters, version: version) + ":"
+        if parameters.contains(where: QuotedPrintable.isDeclared) { return QuotedPrintable.fold(head: head, value: value) }
+        return fold(head + value)
     }
 
     /// Splits a line longer than 75 octets into folded lines.
@@ -122,64 +88,49 @@ public struct ContentLineSerializer: Sendable {
     /// unicode scalar boundaries, so multi-byte characters are never broken
     /// and a grapheme cluster longer than the limit can still be folded.
     private func fold(_ line: String) -> String {
-        let limit = 75
-        var out = ""
-        var current = String.UnicodeScalarView()
-        var currentOctets = 0
-        var first = true
-        for scalar in line.unicodeScalars {
-            let octets = scalar.utf8.count
-            // A continuation line starts with one space, so the budget for
-            // content is one octet smaller.
-            let budget = first ? limit : limit - 1
-            if !current.isEmpty, currentOctets + octets > budget {
-                out += String(current) + "\r\n "
-                current = String.UnicodeScalarView()
-                currentOctets = 0
-                first = false
-            }
-            current.append(scalar)
-            currentOctets += octets
+        guard line.utf8.count > 75 else { return line }
+        let bytes = Array(line.utf8)
+        var out: [UInt8] = []
+        out.reserveCapacity(bytes.count + bytes.count / 70 * 3 + 3)
+        var start = 0
+        while start < bytes.count {
+            // The space of a continuation line counts too.
+            var end = min(start + (start == 0 ? 75 : 74), bytes.count)
+            while end < bytes.count, bytes[end] & 0xC0 == 0x80 { end -= 1 }
+            if start > 0 { out += [0x0D, 0x0A, 0x20] }
+            out += bytes[start..<end]
+            start = end
         }
-        if !current.isEmpty { out += String(current) }
-        return out
+        return String(decoding: out, as: UTF8.self)
     }
 
     private func parametersString(_ parameters: [Parameter], version: VCardVersion) -> String {
-        var s = ""
-        for p in parameters {
-            s += ";"
-            guard let value = p.value else {
-                s += p.name
-                continue
-            }
-            s += p.name + "="
+        var out = ""
+        for parameter in parameters {
+            out += ";" + NameText.safe(parameter.name)
+            guard let value = parameter.value else { continue }
+            out += "="
             if version.quotedParameterValues {
-                let encoded = ParameterEscaping.encode(value)
-                if ParameterEscaping.needsQuotes(value, parameterName: p.name) {
-                    s += "\"" + encoded + "\""
-                } else {
-                    s += encoded
-                }
+                let encoded = NameText.withoutControlCharacters(ParameterEscaping.encode(value))
+                let needsQuotes = ParameterEscaping.needsQuotes(value, parameterName: parameter.name)
+                out += needsQuotes ? "\"" + encoded + "\"" : encoded
             } else {
-                s += Self.parameterValue21(value)
+                out += NameText.withoutControlCharacters(Self.parameterValueV21(value))
             }
         }
-        return s
+        return out
     }
 
     /// A 2.1 parameter value. 2.1 has no way to quote or escape one, so a
     /// `;` or `:` (which would end the value) and a line break (which would
     /// end the line) are written as a space; a CR before a LF is dropped.
-    /// `serializeStrict` throws instead.
-    private static func parameterValue21(_ value: String) -> String {
+    private static func parameterValueV21(_ value: String) -> String {
         var out = String.UnicodeScalarView()
-        var scalars = value.unicodeScalars.makeIterator()
-        var pending = scalars.next()
-        while let scalar = pending {
-            pending = scalars.next()
+        var afterCR = false
+        for scalar in value.unicodeScalars {
+            defer { afterCR = scalar == "\r" }
             switch scalar {
-            case "\r" where pending == "\n": continue
+            case "\n" where afterCR: continue
             case ";", ":", "\r", "\n": out.append(" ")
             default: out.append(scalar)
             }
@@ -187,67 +138,54 @@ public struct ContentLineSerializer: Sendable {
         return String(out)
     }
 
-    // MARK: - 2.1 values
-
     /// Encodes a 2.1 value, returning the text to write and the parameters
     /// to write with it.
-    private func encodeValue21(_ value: String, parameters: [Parameter]) -> (String, [Parameter]) {
+    private func encodeV21(_ value: String, parameters: [Parameter]) -> (String, [Parameter]) {
+        let isEncoded = parameters.contains(where: QuotedPrintable.isDeclared)
+        if !isEncoded {
+            let isBase64 = parameters.contains { $0.name == "ENCODING" || $0.name == "BASE64" }
+            let isPlain = value.utf8.allSatisfy { (0x20...0x7E).contains($0) && $0 != 0x3D } && value.utf8.last != 0x20
+            // White-space folding would put a space into a long text, for
+            // readers that keep the one at the start of a line, so a long
+            // text gets the soft line breaks of quoted-printable.
+            if isBase64 { return (NameText.withoutControlCharacters(VCardText.escapeLineBreaks(value)), parameters) }
+            if isPlain, value.utf8.count <= 60 { return (value, parameters) }
+        }
         var parameters = parameters
-        let declaresOtherEncoding = parameters.contains { p in
-            p.name.uppercased() == "ENCODING" && !Self.isQuotedPrintable(p)
+        if !isEncoded { parameters.append(Parameter(name: "ENCODING", value: "QUOTED-PRINTABLE")) }
+        if let encoded = QuotedPrintable.encode(value, charset: parameters.value(named: "CHARSET")) {
+            return (encoded, parameters)
         }
-        if declaresOtherEncoding { return (value, parameters) }
-        let declaresQP = parameters.contains(where: Self.isQuotedPrintable)
-        let needsQP = value.unicodeScalars.contains { $0.value < 0x20 || $0.value > 0x7E || $0 == "=" }
-            || value.hasSuffix(" ")
-        guard declaresQP || needsQP else { return (value, parameters) }
+        // The declared charset cannot hold the value, or is not known.
+        parameters.removeAll { $0.name == "CHARSET" }
+        parameters.insert(Parameter(name: "CHARSET", value: "UTF-8"), at: max(parameters.count - 1, 0))
+        return (QuotedPrintable.encode(value, charset: "UTF-8") ?? "", parameters)
+    }
+}
 
-        var encoding = charsetEncoding(parameters)
-        if value.data(using: encoding) == nil {
-            // The declared charset cannot hold the value: switch to UTF-8.
-            encoding = .utf8
-            parameters.removeAll { $0.name.uppercased() == "CHARSET" }
-            parameters.append(Parameter(name: "CHARSET", value: "UTF-8"))
-        }
-        if !declaresQP {
-            parameters.append(Parameter(name: "ENCODING", value: "QUOTED-PRINTABLE"))
-        }
-        return (quotedPrintable(value, encoding: encoding), parameters)
+/// The characters that a line can have in it.
+enum NameText {
+    /// A group, property, or parameter name with a `-` for every character
+    /// that would end the name or can't be in one.
+    static func safe(_ name: String) -> String {
+        guard !name.utf8.allSatisfy(isSafe) else { return name }
+        return String(decoding: name.unicodeScalars.map { $0.isASCII && isSafe(UInt8($0.value)) ? UInt8($0.value) : 0x2D },
+                      as: UTF8.self)
     }
 
-    private static func isQuotedPrintable(_ parameter: Parameter) -> Bool {
-        ContentLineParser.isQuotedPrintableParameter(parameter)
+    private static func isSafe(_ byte: UInt8) -> Bool {
+        (0x30...0x39).contains(byte) || (0x41...0x5A).contains(byte) || (0x61...0x7A).contains(byte)
+            || byte == 0x2D || byte == 0x5F
     }
 
-    /// Encodes a value as quoted-printable bytes in the given encoding.
-    private func quotedPrintable(_ value: String, encoding: String.Encoding) -> String {
-        let bytes = Array(value.data(using: encoding) ?? Data())
-        var out = ""
-        for b in bytes {
-            if b >= 33 && b <= 126 && b != 61 {
-                out.unicodeScalars.append(UnicodeScalar(b))
-            } else if b == 32 {
-                out += " "
-            } else {
-                out += String(format: "=%02X", b)
-            }
-        }
-        // A trailing space would be lost on transport: encode it.
-        if out.hasSuffix(" ") {
-            out = String(out.dropLast()) + "=20"
-        }
-        return out
+    /// Whether there is a control character other than a tab or a line break.
+    static func hasControlCharacter(_ text: String) -> Bool {
+        text.utf8.contains { ($0 < 0x20 && $0 != 0x09 && $0 != 0x0A && $0 != 0x0D) || $0 == 0x7F }
     }
 
-    private func charsetEncoding(_ parameters: [Parameter]) -> String.Encoding {
-        guard let name = parameters.first(where: { $0.name == "CHARSET" })?.value else {
-            return .ascii
-        }
-        switch name.uppercased() {
-        case "US-ASCII", "ASCII": return .ascii
-        case "UTF-8": return .utf8
-        case "ISO-8859-1", "LATIN1", "LATIN-1": return .isoLatin1
-        default: return .utf8
-        }
+    static func withoutControlCharacters(_ text: String) -> String {
+        guard hasControlCharacter(text) else { return text }
+        return String(decoding: text.utf8.filter { $0 >= 0x20 && $0 != 0x7F || $0 == 0x09 || $0 == 0x0A || $0 == 0x0D },
+                      as: UTF8.self)
     }
 }

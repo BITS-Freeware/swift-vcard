@@ -1,5 +1,7 @@
 # 0003: jCard and xCard value-type system
 
+Superseded by [0006](0006-jcard-and-xcard-as-the-rfcs-have-them.md).
+
 ## Context
 
 M4 requires jCard (RFC 7095) and xCard (RFC 6351) support in both

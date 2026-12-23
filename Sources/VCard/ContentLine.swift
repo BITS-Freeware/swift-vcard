@@ -1,14 +1,9 @@
 /// A single property of a vCard, after unfolding.
 ///
-/// `value` is the unescaped value: for 3.0/4.0 text values the backslash
-/// escapes are removed, and for 2.1 quoted-printable values the QP encoding
-/// is decoded and the bytes are decoded with the CHARSET parameter
-/// (US-ASCII when the parameter is absent). 2.1 values are only decoded when
-/// `ENCODING=QUOTED-PRINTABLE` is declared.
-///
-/// The multi-component properties (`N`, `ADR`, `ORG`, `GENDER`, `GEO`,
-/// `CATEGORIES`, `NICKNAME`) are the exception: their value keeps its backslash
-/// escapes so the components can be split on unescaped separators.
+/// `value` is the same as `Property.value`: the text without escapes for a
+/// property with one text, and the value as it is written for the others. A
+/// 2.1 value that declares `ENCODING=QUOTED-PRINTABLE` is decoded, with the
+/// charset of its `CHARSET` parameter.
 public struct ContentLine: Sendable, Equatable {
     /// The group prefix, if any (for example `item1` in `item1.TEL`).
     public let group: String?
@@ -21,7 +16,7 @@ public struct ContentLine: Sendable, Equatable {
 
     public init(group: String?, name: String, parameters: [Parameter], value: String) {
         self.group = group
-        self.name = name
+        self.name = name.uppercased()
         self.parameters = parameters
         self.value = value
     }
@@ -36,15 +31,13 @@ public struct ContentLine: Sendable, Equatable {
     /// The value of the first parameter with the given (case-insensitive)
     /// name, or nil.
     public func parameterValue(_ name: String) -> String? {
-        for parameter in parameters where parameter.name.caseInsensitiveCompare(name) == .orderedSame {
-            return parameter.value
-        }
-        return nil
+        parameters.value(named: name.uppercased())
     }
 
     /// Whether a parameter with the given (case-insensitive) name is present.
     public func hasParameter(_ name: String) -> Bool {
-        parameters.contains { $0.name.caseInsensitiveCompare(name) == .orderedSame }
+        let name = name.uppercased()
+        return parameters.contains { $0.name == name }
     }
 }
 
@@ -56,7 +49,7 @@ public struct Parameter: Sendable, Equatable {
     public let value: String?
 
     public init(name: String, value: String?) {
-        self.name = name
+        self.name = name.uppercased()
         self.value = value
     }
 }

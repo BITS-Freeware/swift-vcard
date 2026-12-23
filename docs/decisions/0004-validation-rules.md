@@ -1,5 +1,7 @@
 # 0004 — Validation rules and severity
 
+The list of rules is superseded by [0007](0007-validation-rules-of-each-version.md).
+
 ## Context
 
 M5 of the roadmap asks for validation: report RFC violations (missing `FN`,

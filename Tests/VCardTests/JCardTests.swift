@@ -89,7 +89,7 @@ final class JCardRoundTripTests: XCTestCase {
         GEO;TYPE=work:geo:46.772673,-71.282945
         KEY;TYPE=work:
          http://www.viagenie.ca/simon.perreault/simon.asc
-        TZ:-0500
+        TZ;VALUE=utc-offset:-0500
         URL;TYPE=home:http://nomis80.org
         END:VCARD
         """
@@ -105,7 +105,7 @@ final class JCardRoundTripTests: XCTestCase {
           ["version", {}, "text", "4.0"],
           ["fn", {}, "text", "Simon Perreault"],
           ["n", {}, "text", ["Perreault", "Simon", [], [], ["ing. jr", "M.Sc."]]],
-          ["bday", {}, "date-time", "1979-02-03"],
+          ["bday", {}, "date", "1979-02-03"],
           ["tel", {"type": "work,voice"}, "uri", "tel:+1-418-656-9254;ext=102"],
           ["email", {"type": "work"}, "text", "simon.perreault@viagenie.ca"]
         ]]
@@ -113,12 +113,8 @@ final class JCardRoundTripTests: XCTestCase {
         try roundTripJCardFromJSON(json)
     }
 
-    // A TEL value with the tel-pi representation is a two-element array in
-    // jCard ([tel, params]). A plain TEL (no VALUE parameter) uses tel-pi as
-    // its default type, so this exercises the tel-pi value shape without a
-    // redundant VALUE parameter (which jCard cannot distinguish from the
-    // default and would drop).
-    func testTelPiRoundTrip() throws {
+    // A TEL value is one text, whatever is in it.
+    func testTelRoundTrip() throws {
         let text = """
         BEGIN:VCARD
         VERSION:4.0

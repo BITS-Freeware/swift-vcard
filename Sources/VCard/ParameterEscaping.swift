@@ -2,20 +2,23 @@
 ///
 /// A parameter value cannot hold a double quote or a line break, so they are
 /// written as `^'` and `^n`, and a literal caret as `^^`. Any other `^`
-/// sequence is left as it is.
+/// sequence is left as it is. A CR, with or without a LF, is a line break.
 enum ParameterEscaping {
     static func encode(_ value: String) -> String {
-        var out = String.UnicodeScalarView()
-        for scalar in value.unicodeScalars {
-            switch scalar {
-            case "^": out.append(contentsOf: "^^".unicodeScalars)
-            case "\n": out.append(contentsOf: "^n".unicodeScalars)
-            case "\r": continue
-            case "\"": out.append(contentsOf: "^'".unicodeScalars)
-            default: out.append(scalar)
+        guard value.utf8.contains(where: { $0 == 0x5E || $0 == 0x22 || $0 == 0x0A || $0 == 0x0D }) else { return value }
+        var out: [UInt8] = []
+        var afterCR = false
+        for byte in value.utf8 {
+            defer { afterCR = byte == 0x0D }
+            switch byte {
+            case 0x5E: out += [0x5E, 0x5E]
+            case 0x22: out += [0x5E, 0x27]
+            case 0x0A where afterCR: continue
+            case 0x0A, 0x0D: out += [0x5E, 0x6E]
+            default: out.append(byte)
             }
         }
-        return String(out)
+        return String(decoding: out, as: UTF8.self)
     }
 
     static func decode(_ value: String) -> String {
