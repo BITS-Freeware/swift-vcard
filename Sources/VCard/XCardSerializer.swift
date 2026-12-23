@@ -85,7 +85,7 @@ public enum XCardSerializer {
 
     private static func writeValue(_ value: String, type: String, to out: inout String) {
         // The schema has an element for each kind of date and time.
-        guard type == ValueType.dateAndOrTime.identifier else { return writeElement(elementName(type), value, to: &out) }
+        guard type == VCardValueType.dateAndOrTime.identifier else { return writeElement(elementName(type), value, to: &out) }
         if value.hasPrefix("T") {
             writeElement("time", String(value.dropFirst()), to: &out)
         } else {

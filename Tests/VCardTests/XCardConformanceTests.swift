@@ -129,8 +129,8 @@ final class XCardConformanceTests: XCTestCase {
         for value in ["</vcard><vcard><fn><text>B</text></fn>", "<fn xmlns=\"\(namespace)\"><text>B</text></fn>", "<a>",
                       "<a xmlns=\"x\"/><a xmlns=\"x\"/>", "<fn/>", "text", "<!DOCTYPE a><a xmlns=\"x\"/>", ""] {
             let original = VCard(properties: [
-                Property(group: nil, name: "VERSION", parameters: [], value: "4.0"),
-                Property(group: nil, name: "XML", parameters: [], value: value),
+                VCardProperty(group: nil, name: "VERSION", parameters: [], value: "4.0"),
+                VCardProperty(group: nil, name: "XML", parameters: [], value: value),
             ])
             XCTAssertEqual(try VCard.parseAllXCard(original.serializeXCard()), [original], value)
         }
@@ -138,13 +138,13 @@ final class XCardConformanceTests: XCTestCase {
 
     func testNothingFromACallerIsMarkup() throws {
         let original = VCard(properties: [
-            Property(group: "g\"><x>", name: "X-A><B", parameters: [Parameter(name: "P/><Q", value: "<&\">")], value: "</unknown>"),
-            Property(group: nil, name: "1", parameters: [], value: "]]>\u{0}\u{B}\u{FFFF}\r"),
+            VCardProperty(group: "g\"><x>", name: "X-A><B", parameters: [VCardParameter(name: "P/><Q", value: "<&\">")], value: "</unknown>"),
+            VCardProperty(group: nil, name: "1", parameters: [], value: "]]>\u{0}\u{B}\u{FFFF}\r"),
         ])
         let card = try VCard.parseXCard(original.serializeXCard())
         XCTAssertEqual(card.properties.map(\.name), ["VERSION", "X-A--B", "X-1"])
         XCTAssertEqual(card.properties[1].group, "g\"><x>")
-        XCTAssertEqual(card.properties[1].parameters, [Parameter(name: "P---Q", value: "<&\">")])
+        XCTAssertEqual(card.properties[1].parameters, [VCardParameter(name: "P---Q", value: "<&\">")])
         XCTAssertEqual(card.properties.map(\.value), ["4.0", "</unknown>", "]]>\r"])
     }
 

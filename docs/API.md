@@ -6,11 +6,11 @@ It also converts to and from jCard (RFC 7095) and xCard (RFC 6351).
 
 ## Core types
 
-- `VCard` — a contact card: an ordered list of `Property` values plus a
+- `VCard` — a contact card: an ordered list of `VCardProperty` values plus a
   detected `version`.
-- `Property` — one line: optional `group`, `name`, `parameters`, `value`.
+- `VCardProperty` — one line: optional `group`, `name`, `parameters`, `value`.
 - `VCardVersion` — `.v4_0`, `.v3_0`, `.v2_1`.
-- `Validator` / `ValidationIssue` — RFC 6350 conformance checks.
+- `VCardValidator` / `VCardValidationIssue` — RFC 6350 conformance checks.
 
 ## Parsing and serializing text
 
@@ -59,7 +59,7 @@ if let n = card.properties.first(where: { $0.name == "N" })?.structuredName {
 }
 ```
 
-`Property` has `text`, `components`, `parameterValue(_:)`, `hasParameter(_:)`,
+`VCardProperty` has `text`, `components`, `parameterValue(_:)`, `hasParameter(_:)`,
 `types`, `pref`, `altid`, `valueType`, `structuredName`, and
 `structuredAddress`.
 
@@ -106,18 +106,18 @@ has no lists inside a component, an escaped comma and a separator are the same.
 
 ## Structured values and escaping
 
-What `Property.value` holds depends on the property:
+What `VCardProperty.value` holds depends on the property:
 
 - One text, such as `FN` or `NOTE`: the text itself, without escapes.
 - `N`, `ADR`, `ORG`, `GENDER`, `CATEGORIES`, and `NICKNAME`: the value with its
   backslash escapes, so that `N:Smith\;Jones;John;;;` still reads as the family
   name `Smith;Jones`. Read it with `components`, `structuredName`, or
-  `structuredAddress` (`Name`, `Address`), which have no escapes. `Name.value`
-  and `Address.value` write the escapes.
+  `structuredAddress` (`VCardName`, `VCardAddress`), which have no escapes. `VCardName.value`
+  and `VCardAddress.value` write the escapes.
 - A URI, a date, a number, or a property that the library does not know: the
   value as it is written.
 
-`Property.text` is the whole value without escapes for any property.
+`VCardProperty.text` is the whole value without escapes for any property.
 
 Parameter values use RFC 6868 caret encoding (`^n`, `^'`, `^^`) in 3.0 and
 4.0 and are quoted only when they contain `:` or `;` (or `,`, except in

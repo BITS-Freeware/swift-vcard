@@ -119,7 +119,7 @@ public struct ContentLineParser: Sendable {
 
     /// The value that the model holds for the text after the `:`.
     private static func modelValue(
-        of text: String, name: String, parameters: [Parameter], version: VCardVersion
+        of text: String, name: String, parameters: [VCardParameter], version: VCardVersion
     ) -> String {
         if let encoding = parameters.value(named: "ENCODING")?.uppercased(), encoding == "B" || encoding == "BASE64" {
             return withoutSpaces(text)
@@ -132,7 +132,7 @@ public struct ContentLineParser: Sendable {
             let decoded = isEncoded ? QuotedPrintable.decode(text, charset: parameters.value(named: "CHARSET")) : text
             return form == .structured ? VCardText.componentsFromV21(decoded) : decoded
         }
-        let type = valueParameter.map { ValueType($0) } ?? ValueType.defaultType(for: name)
+        let type = valueParameter.map { VCardValueType($0) } ?? VCardValueType.defaultType(for: name)
         return type == .uri ? VCardText.unescapeURI(text) : form.modelValue(ofLine: text)
     }
 
@@ -158,7 +158,7 @@ public struct ContentLineParser: Sendable {
     /// Parses `[group.]name[;parameter...]`.
     private func parseHead(
         _ head: Substring.UnicodeScalarView, version: VCardVersion
-    ) -> (group: String?, name: String, parameters: [Parameter]) {
+    ) -> (group: String?, name: String, parameters: [VCardParameter]) {
         let quotes = version.quotedParameterValues
         var parts: [Substring.UnicodeScalarView] = []
         var rest = head
@@ -174,8 +174,8 @@ public struct ContentLineParser: Sendable {
             group = String(name[..<dot])
             name = name[name.index(after: dot)...]
         }
-        let parameters = parts.dropFirst().filter { !$0.isEmpty }.map { part -> Parameter in
-            guard let equals = part.firstIndex(of: "=") else { return Parameter(name: String(part), value: nil) }
+        let parameters = parts.dropFirst().filter { !$0.isEmpty }.map { part -> VCardParameter in
+            guard let equals = part.firstIndex(of: "=") else { return VCardParameter(name: String(part), value: nil) }
             let name = String(part[..<equals]).uppercased()
             var value = String(part[part.index(after: equals)...])
             if quotes {
@@ -187,7 +187,7 @@ public struct ContentLineParser: Sendable {
                 // escape.
                 if name == "LABEL" { value = VCardText.unescapeLineBreaks(value) }
             }
-            return Parameter(name: name, value: value)
+            return VCardParameter(name: name, value: value)
         }
         return (group, String(name), Array(parameters))
     }

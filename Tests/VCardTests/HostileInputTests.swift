@@ -82,7 +82,7 @@ final class HostileInputTests: XCTestCase {
 
     func testJCardSerializationOfNonFiniteFloatDoesNotTrap() {
         let props = ["nan", "inf", "-inf", "1e999"].map {
-            Property(group: nil, name: "X-F", parameters: [Parameter(name: "VALUE", value: "float")], value: $0)
+            VCardProperty(group: nil, name: "X-F", parameters: [VCardParameter(name: "VALUE", value: "float")], value: $0)
         }
         let json = VCard(properties: props).serializeJCard()
         XCTAssertTrue(json.hasPrefix("[\"vcard\""))
@@ -139,7 +139,7 @@ final class HostileInputTests: XCTestCase {
 
     func testNonAsciiWith21AsciiCharsetStillSurvives() throws {
         let line = ContentLine(group: nil, name: "FN",
-                               parameters: [Parameter(name: "CHARSET", value: "US-ASCII")], value: "Müller")
+                               parameters: [VCardParameter(name: "CHARSET", value: "US-ASCII")], value: "Müller")
         let text = ContentLineSerializer().serialize([line], version: .v2_1)
         let back = try ContentLineParser().parse(text, version: .v2_1)
         XCTAssertEqual(back.first?.value, "Müller")
@@ -148,9 +148,9 @@ final class HostileInputTests: XCTestCase {
     // MARK: Parameters
 
     func testParameterValueWithQuoteRoundTrips() throws {
-        let p = Property(group: nil, name: "ADR",
-                         parameters: [Parameter(name: "LABEL", value: "say \"hi\"; ok\nline2^"),
-                                      Parameter(name: "TYPE", value: "home")],
+        let p = VCardProperty(group: nil, name: "ADR",
+                         parameters: [VCardParameter(name: "LABEL", value: "say \"hi\"; ok\nline2^"),
+                                      VCardParameter(name: "TYPE", value: "home")],
                          value: ";;a;b;c;d;e")
         let out = VCard(properties: [p]).serialize()
         let back = try VCard(text: out)
@@ -158,14 +158,14 @@ final class HostileInputTests: XCTestCase {
     }
 
     func testSimpleParametersAreNotQuoted() {
-        let p = Property(group: nil, name: "TEL",
-                         parameters: [Parameter(name: "TYPE", value: "home,voice")], value: "555")
+        let p = VCardProperty(group: nil, name: "TEL",
+                         parameters: [VCardParameter(name: "TYPE", value: "home,voice")], value: "555")
         XCTAssertTrue(VCard(properties: [p]).serialize().contains("TEL;TYPE=home,voice:555"))
     }
 
     func testParameterWithColonOrSemicolonIsQuoted() {
-        let p = Property(group: nil, name: "X-A",
-                         parameters: [Parameter(name: "P", value: "a:b;c")], value: "v")
+        let p = VCardProperty(group: nil, name: "X-A",
+                         parameters: [VCardParameter(name: "P", value: "a:b;c")], value: "v")
         XCTAssertTrue(VCard(properties: [p]).serialize().contains("X-A;P=\"a:b;c\":v"))
     }
 
@@ -174,7 +174,7 @@ final class HostileInputTests: XCTestCase {
         // end the value, the parameter list or the line.
         for value in ["a;b", "a:b", "a\r\nEMAIL:x", "a\nEMAIL:x"] {
             let line = ContentLine(group: nil, name: "TEL",
-                                   parameters: [Parameter(name: "X-P", value: value)], value: "555")
+                                   parameters: [VCardParameter(name: "X-P", value: value)], value: "555")
             let text = ContentLineSerializer().serialize([line], version: .v2_1)
             XCTAssertTrue(text.hasPrefix("TEL;X-P=a "), value)
             let back = try ContentLineParser().parse(text, version: .v2_1)
@@ -184,24 +184,24 @@ final class HostileInputTests: XCTestCase {
         }
         for value in ["a\"b", "a,b", "a^b"] {
             let line = ContentLine(group: nil, name: "TEL",
-                                   parameters: [Parameter(name: "X-P", value: value)], value: "555")
+                                   parameters: [VCardParameter(name: "X-P", value: value)], value: "555")
             let text = ContentLineSerializer().serialize([line], version: .v2_1)
             let back = try ContentLineParser().parse(text, version: .v2_1)
-            XCTAssertEqual(back.first?.parameters, [Parameter(name: "X-P", value: value)], value)
+            XCTAssertEqual(back.first?.parameters, [VCardParameter(name: "X-P", value: value)], value)
         }
     }
 
     func testStrictSerializationThrowsOnUnrepresentable21Parameter() throws {
         for value in ["a;b", "a:b", "a\r\nEMAIL:x", "a\nEMAIL:x", "a\rb"] {
             let line = ContentLine(group: nil, name: "TEL",
-                                   parameters: [Parameter(name: "X-P", value: value)], value: "555")
+                                   parameters: [VCardParameter(name: "X-P", value: value)], value: "555")
             XCTAssertThrowsError(try ContentLineSerializer().serializeStrict([line], version: .v2_1), value) { error in
                 guard case VCardSerializationError.unrepresentable? = error as? VCardSerializationError else {
                     return XCTFail("unexpected error \(error)")
                 }
             }
-            let card = VCard(properties: [Property(group: nil, name: "TEL",
-                                                   parameters: [Parameter(name: "X-P", value: value)],
+            let card = VCard(properties: [VCardProperty(group: nil, name: "TEL",
+                                                   parameters: [VCardParameter(name: "X-P", value: value)],
                                                    value: "555")])
             XCTAssertThrowsError(try card.serializeStrict(version: .v2_1), value)
             // serialize() still writes it, with spaces, and never throws.
@@ -212,9 +212,9 @@ final class HostileInputTests: XCTestCase {
             }
         }
         // A 2.1 card with nothing unrepresentable writes the same either way.
-        let fine = VCard(properties: [Property(group: nil, name: "VERSION", parameters: [], value: "2.1"),
-                                      Property(group: nil, name: "TEL",
-                                               parameters: [Parameter(name: "TYPE", value: "home,voice")],
+        let fine = VCard(properties: [VCardProperty(group: nil, name: "VERSION", parameters: [], value: "2.1"),
+                                      VCardProperty(group: nil, name: "TEL",
+                                               parameters: [VCardParameter(name: "TYPE", value: "home,voice")],
                                                value: "555")])
         XCTAssertEqual(fine.version, .v2_1)
         XCTAssertEqual(try fine.serializeStrict(), fine.serialize())
@@ -226,8 +226,8 @@ final class HostileInputTests: XCTestCase {
         for name in ["ORG", "NICKNAME", "N", "ADR", "NOTE"] {
             for value in ["x\nEMAIL:evil@example.com", "x\r\nEMAIL:evil@example.com",
                           "x\rEMAIL:evil@example.com"] {
-                let card = VCard(properties: [Property(group: nil, name: "FN", parameters: [], value: "A"),
-                                              Property(group: nil, name: name, parameters: [], value: value)])
+                let card = VCard(properties: [VCardProperty(group: nil, name: "FN", parameters: [], value: "A"),
+                                              VCardProperty(group: nil, name: name, parameters: [], value: value)])
                 for version in [VCardVersion.v3_0, .v4_0] {
                     let text = card.serialize(version: version)
                     let back = try VCard(text: text)
@@ -240,7 +240,7 @@ final class HostileInputTests: XCTestCase {
 
     func testNonAsciiParameterValueParses() throws {
         let vcard = try VCard(text: "BEGIN:VCARD\r\nVERSION:4.0\r\nX-A;P=\"é=ü\":v\r\nEND:VCARD\r\n")
-        XCTAssertEqual(vcard.properties.last?.parameters, [Parameter(name: "P", value: "é=ü")])
+        XCTAssertEqual(vcard.properties.last?.parameters, [VCardParameter(name: "P", value: "é=ü")])
     }
 
     // MARK: Multiple cards
@@ -262,7 +262,7 @@ final class HostileInputTests: XCTestCase {
 
     func testLongGraphemeClusterFoldsAndRoundTrips() throws {
         let cluster = "e" + String(repeating: "\u{0301}", count: 60)
-        let vcard = VCard(properties: [Property(group: nil, name: "NOTE", parameters: [], value: cluster)])
+        let vcard = VCard(properties: [VCardProperty(group: nil, name: "NOTE", parameters: [], value: cluster)])
         let out = vcard.serialize()
         for line in out.components(separatedBy: "\r\n") {
             XCTAssertLessThanOrEqual(line.utf8.count, 75)

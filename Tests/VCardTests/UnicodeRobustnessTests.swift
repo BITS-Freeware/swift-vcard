@@ -30,7 +30,7 @@ final class UnicodeRobustnessTests: XCTestCase {
 
     func testLongQuotedPrintableValueUsesSoftBreaksAndRoundTrips() throws {
         let value = String(repeating: "caf\u{00E9} \u{1F600} a=b ", count: 20)
-        let props = [Property(group: nil, name: "NOTE", parameters: [], value: value)]
+        let props = [VCardProperty(group: nil, name: "NOTE", parameters: [], value: value)]
         let text = VCard(properties: props).serialize(version: .v2_1)
         for line in text.components(separatedBy: "\r\n") {
             XCTAssertLessThanOrEqual(line.utf8.count, 76, line)
@@ -43,7 +43,7 @@ final class UnicodeRobustnessTests: XCTestCase {
         // Place END:VCARD so that it starts exactly on a fold boundary.
         for pad in 60...80 {
             let value = String(repeating: "a", count: pad) + "END:VCARD BEGIN:VCARD tail"
-            let props = [Property(group: nil, name: "NOTE", parameters: [], value: value)]
+            let props = [VCardProperty(group: nil, name: "NOTE", parameters: [], value: value)]
             let text = VCard(properties: props).serialize(version: .v4_0)
             let cards = try VCard.parseAll(text: text)
             XCTAssertEqual(cards.count, 1, "pad \(pad)")
@@ -53,15 +53,15 @@ final class UnicodeRobustnessTests: XCTestCase {
 
     func testXCardTextWithMarkupFollowedByCombiningMarks() throws {
         let value = "a<\(mark)b&\(mark)c;\(mark)>\(mark)\"'"
-        let props = [Property(group: nil, name: "NOTE", parameters: [], value: value)]
+        let props = [VCardProperty(group: nil, name: "NOTE", parameters: [], value: value)]
         let xml = VCard(properties: props).serializeXCard()
         XCTAssertEqual(try VCard.parseXCard(xml).properties.last?.value, value)
     }
 
     func testXCardParameterWithQuoteAndNewlineRoundTrips() throws {
         let label = "say \"hi\"\n<b> & 'x'\ttab"
-        let props = [Property(group: nil, name: "NOTE",
-                              parameters: [Parameter(name: "X-LABEL", value: label)], value: "v")]
+        let props = [VCardProperty(group: nil, name: "NOTE",
+                              parameters: [VCardParameter(name: "X-LABEL", value: label)], value: "v")]
         let xml = VCard(properties: props).serializeXCard()
         let back = try VCard.parseXCard(xml).properties.last
         XCTAssertEqual(back?.parameterValue("X-LABEL"), label)

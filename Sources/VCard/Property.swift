@@ -14,17 +14,17 @@
 /// A 2.1 value has no quoted-printable encoding, and its components have the
 /// escapes of the later versions. The value type is in the `VALUE` parameter,
 /// as in 4.0.
-public struct Property: Sendable, Equatable {
+public struct VCardProperty: Sendable, Equatable {
     /// The group prefix, if any (for example `item1` in `item1.TEL`).
     public let group: String?
     /// The property name, uppercased (for example `TEL`).
     public let name: String
     /// The parameters, in order.
-    public let parameters: [Parameter]
+    public let parameters: [VCardParameter]
     /// The unescaped value.
     public let value: String
 
-    public init(group: String?, name: String, parameters: [Parameter], value: String) {
+    public init(group: String?, name: String, parameters: [VCardParameter], value: String) {
         self.group = group
         self.name = name.uppercased()
         self.parameters = parameters
@@ -99,14 +99,14 @@ public struct Property: Sendable, Equatable {
     }
 
     /// The structured `N` value, or nil when the property is not `N`.
-    public var structuredName: Name? {
+    public var structuredName: VCardName? {
         guard name == "N" else { return nil }
-        return Name(value: value)
+        return VCardName(value: value)
     }
 
     /// The structured `ADR` value, or nil when the property is not `ADR`.
-    public var structuredAddress: Address? {
+    public var structuredAddress: VCardAddress? {
         guard name == "ADR" else { return nil }
-        return Address(value: value)
+        return VCardAddress(value: value)
     }
 }

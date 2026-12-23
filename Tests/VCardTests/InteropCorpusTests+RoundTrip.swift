@@ -8,7 +8,7 @@ extension InteropCorpusTests {
     /// as an unordered set. When `normalizeVersion` is true, the `VERSION`
     /// value and the `PREF`/`TYPE=PREF` parameter difference are ignored,
     /// because a version conversion legitimately rewrites both.
-    func assertSameProperties(_ a: [Property], _ b: [Property],
+    func assertSameProperties(_ a: [VCardProperty], _ b: [VCardProperty],
                               normalizeVersion: Bool = false,
                               byComponents: Bool = false,
                               file: StaticString = #filePath,
@@ -29,8 +29,8 @@ extension InteropCorpusTests {
             var x = x
             if byComponents, x.name == "TZ", y.valueType == "utc-offset", x.valueType == nil {
                 // jCard and xCard say that an offset is one.
-                x = Property(group: x.group, name: x.name,
-                             parameters: x.parameters + [Parameter(name: "VALUE", value: "utc-offset")], value: x.value)
+                x = VCardProperty(group: x.group, name: x.name,
+                             parameters: x.parameters + [VCardParameter(name: "VALUE", value: "utc-offset")], value: x.value)
             }
             let xs = normalized(x.parameters, normalizeVersion: normalizeVersion)
             let ys = normalized(y.parameters, normalizeVersion: normalizeVersion)
@@ -40,8 +40,8 @@ extension InteropCorpusTests {
 
     /// Sorts parameters for comparison, optionally dropping the
     /// `PREF`/`TYPE=PREF` parameter that a version conversion rewrites.
-    func normalized(_ params: [Parameter],
-                    normalizeVersion: Bool) -> [Parameter] {
+    func normalized(_ params: [VCardParameter],
+                    normalizeVersion: Bool) -> [VCardParameter] {
         let filtered = normalizeVersion
             ? params.filter { !($0.name == "PREF") && !($0.name == "TYPE" && $0.value == "PREF") }
             : params

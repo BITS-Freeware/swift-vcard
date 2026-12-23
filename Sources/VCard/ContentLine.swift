@@ -1,6 +1,6 @@
 /// A single property of a vCard, after unfolding.
 ///
-/// `value` is the same as `Property.value`: the text without escapes for a
+/// `value` is the same as `VCardProperty.value`: the text without escapes for a
 /// property with one text, and the value as it is written for the others. A
 /// 2.1 value that declares `ENCODING=QUOTED-PRINTABLE` is decoded, with the
 /// charset of its `CHARSET` parameter.
@@ -10,11 +10,11 @@ public struct ContentLine: Sendable, Equatable {
     /// The property name, uppercased (for example `TEL`).
     public let name: String
     /// The parameters, in order.
-    public let parameters: [Parameter]
+    public let parameters: [VCardParameter]
     /// The unescaped value.
     public let value: String
 
-    public init(group: String?, name: String, parameters: [Parameter], value: String) {
+    public init(group: String?, name: String, parameters: [VCardParameter], value: String) {
         self.group = group
         self.name = name.uppercased()
         self.parameters = parameters
@@ -42,7 +42,7 @@ public struct ContentLine: Sendable, Equatable {
 }
 
 /// A property parameter: `NAME` or `NAME=VALUE`.
-public struct Parameter: Sendable, Equatable {
+public struct VCardParameter: Sendable, Equatable {
     /// The parameter name, uppercased.
     public let name: String
     /// The parameter value, or nil for a bare parameter.

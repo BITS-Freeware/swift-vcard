@@ -52,15 +52,15 @@ final class StructuredRoundTripTests: XCTestCase {
     }
 
     func testNameModelEscapesEachComponent() {
-        let name = Name(family: "A;B", given: "C,D", additional: ["E,F", "G"])
+        let name = VCardName(family: "A;B", given: "C,D", additional: ["E,F", "G"])
         XCTAssertEqual(name.value, #"A\;B;C\,D;E\,F,G;;"#)
-        XCTAssertEqual(Name(value: name.value), name)
+        XCTAssertEqual(VCardName(value: name.value), name)
     }
 
     func testAddressModelRoundTrip() {
-        let address = Address(pobox: "", extended: "a;b", street: #"1\2"#, locality: "x,y",
+        let address = VCardAddress(pobox: "", extended: "a;b", street: #"1\2"#, locality: "x,y",
                               region: "R", postalCode: "P", country: "line1\nline2")
-        XCTAssertEqual(Address(value: address.value), address)
+        XCTAssertEqual(VCardAddress(value: address.value), address)
     }
 
     func testOrgRoundTripAndComponents() throws {

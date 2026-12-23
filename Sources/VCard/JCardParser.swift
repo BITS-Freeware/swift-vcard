@@ -29,7 +29,7 @@ public enum JCardParser {
         var properties = try items.map(property)
         // The types and the date formats of a jCard are those of 4.0.
         properties.removeAll { $0.name == "VERSION" }
-        properties.insert(Property(group: nil, name: "VERSION", parameters: [], value: "4.0"), at: 0)
+        properties.insert(VCardProperty(group: nil, name: "VERSION", parameters: [], value: "4.0"), at: 0)
         return VCard(properties: properties)
     }
 
@@ -65,7 +65,7 @@ public enum JCardParser {
 
     // MARK: - Property
 
-    private static func property(_ item: Any) throws -> Property {
+    private static func property(_ item: Any) throws -> VCardProperty {
         guard let array = item as? [Any], array.count >= 4 else {
             throw VCardError.invalidFormat("jCard property is not an array of 4 or more elements")
         }
@@ -98,7 +98,7 @@ public enum JCardParser {
         } else {
             typed.content = .values(try values.map { try text($0, type: type, name: name) })
         }
-        return Property(typed)
+        return VCardProperty(typed)
     }
 
     private static func parameterValues(_ value: Any, key: String) throws -> [String] {
@@ -115,12 +115,12 @@ public enum JCardParser {
     /// The vCard text of one JSON value.
     private static func text(_ value: Any, type: String, name: String) throws -> String {
         if let string = value as? String {
-            return DateFormat.basic(string, type: ValueType(type))
+            return DateFormat.basic(string, type: VCardValueType(type))
         }
         // An empty component of a structured value.
-        if value is NSNull, ValueType(type) == .text { return "" }
+        if value is NSNull, VCardValueType(type) == .text { return "" }
         if let number = value as? NSNumber {
-            switch ValueType(type) {
+            switch VCardValueType(type) {
             case .boolean where isBoolean(number):
                 return number.boolValue ? "true" : "false"
             case .integer where !isBoolean(number):

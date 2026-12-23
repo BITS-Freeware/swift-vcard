@@ -18,7 +18,7 @@ final class JCardRoundTripTests: XCTestCase {
 
     /// Compares two property sequences, treating each property's parameters
     /// as an unordered set (jCard cannot preserve parameter order).
-    private func assertSameProperties(_ a: [Property], _ b: [Property], file: StaticString = #filePath, line: UInt = #line) {
+    private func assertSameProperties(_ a: [VCardProperty], _ b: [VCardProperty], file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertEqual(a.count, b.count, "property count differs", file: file, line: line)
         for (x, y) in zip(a, b) {
             XCTAssertEqual(x.group, y.group, file: file, line: line)

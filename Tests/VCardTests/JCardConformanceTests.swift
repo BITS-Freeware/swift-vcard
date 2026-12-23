@@ -201,7 +201,7 @@ final class JCardConformanceTests: XCTestCase {
     }
 
     func testControlCharactersAreEscaped() throws {
-        let card = VCard(properties: [Property(group: nil, name: "FN", parameters: [], value: "a\u{1}\u{1F}\u{7F}\"\\\t\r\n")])
+        let card = VCard(properties: [VCardProperty(group: nil, name: "FN", parameters: [], value: "a\u{1}\u{1F}\u{7F}\"\\\t\r\n")])
         let json = card.serializeJCard()
         XCTAssertTrue(json.contains(#""a\u0001\u001f\#u{7F}\"\\\t\r\n""#), json)
         XCTAssertEqual(try VCard.parseJCard(json).properties.last?.value, card.properties[0].value)

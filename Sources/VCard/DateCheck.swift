@@ -2,7 +2,7 @@
 extension DateFormat {
     /// The check for the values of a type, or `nil` for one that is not a date
     /// or a time.
-    static func check(for type: ValueType) -> ((Substring) -> Bool)? {
+    static func check(for type: VCardValueType) -> ((Substring) -> Bool)? {
         switch type {
         case .date: return isDate
         case .time: return { isTime($0) }

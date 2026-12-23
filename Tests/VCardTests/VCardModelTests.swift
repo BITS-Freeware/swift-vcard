@@ -100,7 +100,7 @@ final class VCardRoundTripTests: XCTestCase {
 final class StructuredValueTests: XCTestCase {
 
     func testNameParse() {
-        let name = Name(value: "Doe;J.;;;")
+        let name = VCardName(value: "Doe;J.;;;")
         XCTAssertEqual(name?.family, "Doe")
         XCTAssertEqual(name?.given, "J.")
         XCTAssertEqual(name?.additional, [])
@@ -110,21 +110,21 @@ final class StructuredValueTests: XCTestCase {
     }
 
     func testNameWithLists() {
-        let name = Name(value: "Perreault;Simon;;;ing. jr,M.Sc.")
+        let name = VCardName(value: "Perreault;Simon;;;ing. jr,M.Sc.")
         XCTAssertEqual(name?.suffix, ["ing. jr", "M.Sc."])
         XCTAssertEqual(name?.value, "Perreault;Simon;;;ing. jr,M.Sc.")
     }
 
     func testNameWithAnotherNumberOfComponents() {
         // 2.1 and 3.0 cards leave out the ones at the end; RFC 9554 adds two.
-        XCTAssertEqual(Name(value: "Doe;Jane"), Name(family: "Doe", given: "Jane"))
-        XCTAssertEqual(Name(value: ""), Name(family: "", given: ""))
-        XCTAssertEqual(Name(value: "a;b;c;d;e;f;g"),
-                       Name(family: "a", given: "b", additional: ["c"], honorific: ["d"], suffix: ["e"]))
+        XCTAssertEqual(VCardName(value: "Doe;Jane"), VCardName(family: "Doe", given: "Jane"))
+        XCTAssertEqual(VCardName(value: ""), VCardName(family: "", given: ""))
+        XCTAssertEqual(VCardName(value: "a;b;c;d;e;f;g"),
+                       VCardName(family: "a", given: "b", additional: ["c"], honorific: ["d"], suffix: ["e"]))
     }
 
     func testAddressParse() {
-        let address = Address(value: ";Suite D2-630;2875 Laurier;Quebec;QC;G1V 2M2;Canada")
+        let address = VCardAddress(value: ";Suite D2-630;2875 Laurier;Quebec;QC;G1V 2M2;Canada")
         XCTAssertEqual(address?.pobox, "")
         XCTAssertEqual(address?.extended, "Suite D2-630")
         XCTAssertEqual(address?.street, "2875 Laurier")
@@ -136,9 +136,9 @@ final class StructuredValueTests: XCTestCase {
     }
 
     func testAddressWithAnotherNumberOfComponents() {
-        XCTAssertEqual(Address(value: ";;1 Main St")?.street, "1 Main St")
-        XCTAssertEqual(Address(value: ";;1 Main St")?.country, "")
-        XCTAssertEqual(Address(value: ";;a;b;c;d;e;f;g")?.country, "e")
+        XCTAssertEqual(VCardAddress(value: ";;1 Main St")?.street, "1 Main St")
+        XCTAssertEqual(VCardAddress(value: ";;1 Main St")?.country, "")
+        XCTAssertEqual(VCardAddress(value: ";;a;b;c;d;e;f;g")?.country, "e")
     }
 
     // Property accessors return nil for other properties.

@@ -30,7 +30,7 @@ public enum XCardParser {
             throw VCardError.invalidFormat("xCard root is not a vcards element in the namespace \(XCardSerializer.namespace)")
         }
         return try root.elements.filter { $0.localName == "vcard" && $0.namespace == root.namespace }.map { card in
-            var properties = [Property(group: nil, name: "VERSION", parameters: [], value: "4.0")]
+            var properties = [VCardProperty(group: nil, name: "VERSION", parameters: [], value: "4.0")]
             for element in card.elements {
                 if element.namespace == root.namespace, element.localName == "group" {
                     let name = element.attributes.first { $0.name == "name" }?.value ?? ""
@@ -47,9 +47,9 @@ public enum XCardParser {
 
     // MARK: - Property
 
-    private static func property(_ element: XMLNode, group: String?, namespace: String) throws -> Property {
+    private static func property(_ element: XMLNode, group: String?, namespace: String) throws -> VCardProperty {
         guard element.namespace == namespace else {
-            return Property(group: group, name: "XML", parameters: [], value: element.xmlText())
+            return VCardProperty(group: group, name: "XML", parameters: [], value: element.xmlText())
         }
         let name = element.localName.uppercased()
         let children = element.elements.filter { $0.namespace == namespace }
@@ -62,13 +62,13 @@ public enum XCardParser {
         let values = children.filter { $0.localName != "parameters" }
 
         if let names = XCardNames.components[name], values.contains(where: { names.contains($0.localName) }) {
-            typed.type = ValueType.text.identifier
+            typed.type = VCardValueType.text.identifier
             var components = names.map { name in
                 values.filter { $0.localName == name }.map(\.text)
             }
             while components.count > XCardNames.requiredCount(name), components.last == [] { components.removeLast() }
             typed.content = .structured(components.map { $0.isEmpty ? [""] : $0 })
-            return Property(typed)
+            return VCardProperty(typed)
         }
 
         guard let first = values.first else {
@@ -78,7 +78,7 @@ public enum XCardParser {
         // something that this version of xCard doesn't know.
         var texts = values.filter { $0.localName == first.localName }.map(\.text)
         typed.type = first.localName
-        if typed.type != ValueType.text.identifier, typed.type != TypedProperty.unknown {
+        if typed.type != VCardValueType.text.identifier, typed.type != TypedProperty.unknown {
             texts = texts.map(trimmed)
         }
         if name == "ORG" {
@@ -86,14 +86,14 @@ public enum XCardParser {
         } else {
             // `<date>`, `<time>`, and `<date-time>` are the three kinds of
             // the type that these properties have in a vCard.
-            if ValueType.defaultType(for: name) == .dateAndOrTime,
+            if VCardValueType.defaultType(for: name) == .dateAndOrTime,
                ["date", "time", "date-time"].contains(typed.type) {
                 if typed.type == "time" { texts = texts.map { "T" + $0 } }
-                typed.type = ValueType.dateAndOrTime.identifier
+                typed.type = VCardValueType.dateAndOrTime.identifier
             }
             typed.content = .values(texts)
         }
-        return Property(typed)
+        return VCardProperty(typed)
     }
 
     private static func trimmed(_ text: String) -> String {

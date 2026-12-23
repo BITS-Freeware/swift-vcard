@@ -8,15 +8,15 @@ final class ValidatorTests: XCTestCase {
     // MARK: - Helpers
 
     private func prop(_ name: String, _ value: String,
-                      params: [Parameter] = []) -> Property {
-        Property(group: nil, name: name, parameters: params, value: value)
+                      params: [VCardParameter] = []) -> VCardProperty {
+        VCardProperty(group: nil, name: name, parameters: params, value: value)
     }
 
-    private func card(_ props: [Property]) -> VCard {
+    private func card(_ props: [VCardProperty]) -> VCard {
         VCard(properties: props)
     }
 
-    private func codes(_ issues: [ValidationIssue]) -> [String] {
+    private func codes(_ issues: [VCardValidationIssue]) -> [String] {
         issues.map { $0.code }
     }
 
@@ -32,7 +32,7 @@ final class ValidatorTests: XCTestCase {
             prop("REV", "20240101T000000Z"),
             prop("TZ", "-0500"),
         ])
-        XCTAssertEqual(Validator.validate(vcard), [])
+        XCTAssertEqual(VCardValidator.validate(vcard), [])
         XCTAssertEqual(vcard.validate(), [])
     }
 
@@ -40,7 +40,7 @@ final class ValidatorTests: XCTestCase {
 
     func testMissingVersionIsAnError() {
         let vcard = card([prop("FN", "Alice")])
-        let issues = Validator.validate(vcard)
+        let issues = VCardValidator.validate(vcard)
         XCTAssertTrue(issues.contains { $0.code == "missing-version"
             && $0.severity == .error })
     }
@@ -51,7 +51,7 @@ final class ValidatorTests: XCTestCase {
             prop("VERSION", "4.0"),
             prop("FN", "Alice"),
         ])
-        XCTAssertTrue(Validator.validate(vcard)
+        XCTAssertTrue(VCardValidator.validate(vcard)
             .contains { $0.code == "duplicate-version" })
     }
 
@@ -62,7 +62,7 @@ final class ValidatorTests: XCTestCase {
             prop("N", "Doe;Alice;;;"),
             prop("N", "Doe;Bob;;;"),
         ])
-        let issues = Validator.validate(vcard)
+        let issues = VCardValidator.validate(vcard)
         XCTAssertTrue(issues.contains { $0.code == "duplicate-property"
             && $0.propertyName == "N" })
     }
@@ -77,7 +77,7 @@ final class ValidatorTests: XCTestCase {
             prop("EMAIL", "alice@example.com"),
             prop("EMAIL", "alice2@example.com"),
         ])
-        XCTAssertEqual(Validator.validate(vcard), [])
+        XCTAssertEqual(VCardValidator.validate(vcard), [])
     }
 
     // MARK: - FN
@@ -87,7 +87,7 @@ final class ValidatorTests: XCTestCase {
             prop("VERSION", "4.0"),
             prop("N", "Doe;Alice;;;"),
         ])
-        let issues = Validator.validate(vcard)
+        let issues = VCardValidator.validate(vcard)
         XCTAssertTrue(issues.contains { $0.code == "missing-fn"
             && $0.severity == .error })
     }
@@ -100,7 +100,7 @@ final class ValidatorTests: XCTestCase {
             prop("FN", "Alice"),
             prop("BDAY", "1985-04-12"),  // extended form, not basic
         ])
-        XCTAssertTrue(Validator.validate(vcard)
+        XCTAssertTrue(VCardValidator.validate(vcard)
             .contains { $0.code == "malformed-date" && $0.propertyName == "BDAY" })
     }
 
@@ -111,7 +111,7 @@ final class ValidatorTests: XCTestCase {
                 prop("FN", "Alice"),
                 prop("BDAY", value),
             ])
-            XCTAssertFalse(Validator.validate(vcard)
+            XCTAssertFalse(VCardValidator.validate(vcard)
                 .contains { $0.code == "malformed-date" },
                 "expected \(value) to be valid")
         }
@@ -123,7 +123,7 @@ final class ValidatorTests: XCTestCase {
             prop("FN", "Alice"),
             prop("ANNIVERSARY", "not-a-date"),
         ])
-        XCTAssertTrue(Validator.validate(vcard)
+        XCTAssertTrue(VCardValidator.validate(vcard)
             .contains { $0.code == "malformed-date" && $0.propertyName == "ANNIVERSARY" })
     }
 
@@ -134,7 +134,7 @@ final class ValidatorTests: XCTestCase {
             prop("FN", "Alice"),
             prop("REV", "20240101T0000"),  // no seconds
         ])
-        XCTAssertTrue(Validator.validate(vcard)
+        XCTAssertTrue(VCardValidator.validate(vcard)
             .contains { $0.code == "malformed-date" && $0.propertyName == "REV" })
     }
 
@@ -144,7 +144,7 @@ final class ValidatorTests: XCTestCase {
             prop("FN", "Alice"),
             prop("REV", "20240101T000000Z"),
         ])
-        XCTAssertFalse(Validator.validate(vcard)
+        XCTAssertFalse(VCardValidator.validate(vcard)
             .contains { $0.code == "malformed-date" })
     }
 
@@ -152,9 +152,9 @@ final class ValidatorTests: XCTestCase {
         let vcard = card([
             prop("VERSION", "4.0"),
             prop("FN", "Alice"),
-            prop("TZ", "5:00", params: [Parameter(name: "VALUE", value: "utc-offset")]),  // missing sign
+            prop("TZ", "5:00", params: [VCardParameter(name: "VALUE", value: "utc-offset")]),  // missing sign
         ])
-        XCTAssertTrue(Validator.validate(vcard)
+        XCTAssertTrue(VCardValidator.validate(vcard)
             .contains { $0.code == "malformed-date" && $0.propertyName == "TZ" })
     }
 
@@ -165,7 +165,7 @@ final class ValidatorTests: XCTestCase {
                 prop("FN", "Alice"),
                 prop("TZ", value),
             ])
-            XCTAssertFalse(Validator.validate(vcard)
+            XCTAssertFalse(VCardValidator.validate(vcard)
                 .contains { $0.code == "malformed-date" },
                 "expected \(value) to be valid")
         }
@@ -173,13 +173,13 @@ final class ValidatorTests: XCTestCase {
 
     // MARK: - Date shape primitives
 
-    private func isValid(_ value: String, _ type: ValueType) throws -> Bool {
+    private func isValid(_ value: String, _ type: VCardValueType) throws -> Bool {
         try XCTUnwrap(DateFormat.check(for: type))(value[...])
     }
 
     /// The examples of RFC 6350 section 4.3, and values just outside them.
     func testShapes() throws {
-        let valid: [(ValueType, [String])] = [
+        let valid: [(VCardValueType, [String])] = [
             (.date, ["19850412", "1985-04", "1985", "--0412", "---12", "--04", "20240229", "--0229"]),
             (.time, ["102200", "1022", "10", "-2200", "--00", "102200Z", "102200-0800", "235960", "10+02", "-22"]),
             (.dateTime, ["19961022T140000", "--1022T1400", "---22T14", "19961022T14Z"]),
@@ -191,7 +191,7 @@ final class ValidatorTests: XCTestCase {
         for (type, values) in valid {
             for value in values { XCTAssertTrue(try isValid(value, type), "\(type.identifier) \(value)") }
         }
-        let invalid: [(ValueType, [String])] = [
+        let invalid: [(VCardValueType, [String])] = [
             (.date, ["", "1985-04-12", "19851301", "19850432", "19850229", "19000229", "198504", "--13", "---32", "----",
                      "1985-4", "१९८५", "+985", "T10"]),
             (.time, ["", "2400", "1060", "101", "10220", "--2200", "---00", "10:22", "T10", "102200+5", "102200z", "-"]),

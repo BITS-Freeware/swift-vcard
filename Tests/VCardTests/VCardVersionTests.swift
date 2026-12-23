@@ -128,7 +128,7 @@ final class VCardVersionTests: XCTestCase {
     // MARK: - Cross-version writing
 
     /// The non-VERSION properties, in order.
-    private func body(_ card: VCard) -> [Property] {
+    private func body(_ card: VCard) -> [VCardProperty] {
         card.properties.filter { $0.name != "VERSION" }
     }
 

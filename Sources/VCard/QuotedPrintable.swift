@@ -4,7 +4,7 @@ import Foundation
 enum QuotedPrintable {
     /// Whether a parameter says that the value is quoted-printable, as
     /// `ENCODING=QUOTED-PRINTABLE` or as the bare label.
-    static func isDeclared(by parameter: Parameter) -> Bool {
+    static func isDeclared(by parameter: VCardParameter) -> Bool {
         if parameter.name == "ENCODING" { return parameter.value?.uppercased() == "QUOTED-PRINTABLE" }
         return parameter.name == "QUOTED-PRINTABLE" && parameter.value == nil
     }

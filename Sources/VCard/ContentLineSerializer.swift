@@ -12,7 +12,7 @@ public struct ContentLineSerializer: Sendable {
     ///
     /// A text value is escaped here. Every other value is written as it is
     /// stored, because the parser keeps it as it is written (see
-    /// `Property.value`).
+    /// `VCardProperty.value`).
     ///
     /// For 2.1, a value is quoted-printable encoded when it needs it (or
     /// already declares `ENCODING=QUOTED-PRINTABLE`); in that case the
@@ -104,7 +104,7 @@ public struct ContentLineSerializer: Sendable {
         return String(decoding: out, as: UTF8.self)
     }
 
-    private func parametersString(_ parameters: [Parameter], version: VCardVersion) -> String {
+    private func parametersString(_ parameters: [VCardParameter], version: VCardVersion) -> String {
         var out = ""
         for parameter in parameters {
             out += ";" + NameText.safe(parameter.name)
@@ -140,7 +140,7 @@ public struct ContentLineSerializer: Sendable {
 
     /// Encodes a 2.1 value, returning the text to write and the parameters
     /// to write with it.
-    private func encodeV21(_ value: String, parameters: [Parameter]) -> (String, [Parameter]) {
+    private func encodeV21(_ value: String, parameters: [VCardParameter]) -> (String, [VCardParameter]) {
         let isEncoded = parameters.contains(where: QuotedPrintable.isDeclared)
         if !isEncoded {
             let isBase64 = parameters.contains { $0.name == "ENCODING" || $0.name == "BASE64" }
@@ -152,13 +152,13 @@ public struct ContentLineSerializer: Sendable {
             if isPlain, value.utf8.count <= 60 { return (value, parameters) }
         }
         var parameters = parameters
-        if !isEncoded { parameters.append(Parameter(name: "ENCODING", value: "QUOTED-PRINTABLE")) }
+        if !isEncoded { parameters.append(VCardParameter(name: "ENCODING", value: "QUOTED-PRINTABLE")) }
         if let encoded = QuotedPrintable.encode(value, charset: parameters.value(named: "CHARSET")) {
             return (encoded, parameters)
         }
         // The declared charset cannot hold the value, or is not known.
         parameters.removeAll { $0.name == "CHARSET" }
-        parameters.insert(Parameter(name: "CHARSET", value: "UTF-8"), at: max(parameters.count - 1, 0))
+        parameters.insert(VCardParameter(name: "CHARSET", value: "UTF-8"), at: max(parameters.count - 1, 0))
         return (QuotedPrintable.encode(value, charset: "UTF-8") ?? "", parameters)
     }
 }
