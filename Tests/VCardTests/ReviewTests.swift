@@ -30,7 +30,7 @@ final class ReviewTests: XCTestCase {
     }
 
     func testNamesAreUppercase() {
-        let property = Property(group: "a", name: "tel", parameters: [Parameter(name: "type", value: "home")], value: "5")
+        let property = VCardProperty(group: "a", name: "tel", parameters: [VCardParameter(name: "type", value: "home")], value: "5")
         XCTAssertEqual(property.name, "TEL")
         XCTAssertEqual(property.types, ["home"])
         XCTAssertTrue(property.hasType("HOME"))
@@ -64,8 +64,8 @@ final class ReviewTests: XCTestCase {
     /// Names, groups, and parameter names from a caller can't add a line.
     func testNamesCannotAddLines() throws {
         let card = VCard(properties: [
-            Property(group: "g\r\nX:1", name: "FN:\r\nEMAIL", parameters: [Parameter(name: "P\r\nTEL:5", value: "v")], value: "a"),
-            Property(group: nil, name: " FN", parameters: [Parameter(name: "A;B=C", value: nil)], value: "\u{0}b\u{7F}"),
+            VCardProperty(group: "g\r\nX:1", name: "FN:\r\nEMAIL", parameters: [VCardParameter(name: "P\r\nTEL:5", value: "v")], value: "a"),
+            VCardProperty(group: nil, name: " FN", parameters: [VCardParameter(name: "A;B=C", value: nil)], value: "\u{0}b\u{7F}"),
         ])
         for version in [VCardVersion.v2_1, .v3_0, .v4_0] {
             let text = card.serialize(version: version)
@@ -78,12 +78,12 @@ final class ReviewTests: XCTestCase {
 
     func testStrictThrowsOnControlCharacters() {
         for property in [
-            Property(group: nil, name: "NOTE", parameters: [], value: "a\u{1}"),
-            Property(group: nil, name: "NOTE", parameters: [Parameter(name: "A", value: "a\u{7F}")], value: "a"),
+            VCardProperty(group: nil, name: "NOTE", parameters: [], value: "a\u{1}"),
+            VCardProperty(group: nil, name: "NOTE", parameters: [VCardParameter(name: "A", value: "a\u{7F}")], value: "a"),
         ] {
             XCTAssertThrowsError(try VCard(properties: [property]).serializeStrict())
         }
-        let fine = VCard(properties: [Property(group: nil, name: "NOTE", parameters: [], value: "a\t\r\nb")])
+        let fine = VCard(properties: [VCardProperty(group: nil, name: "NOTE", parameters: [], value: "a\t\r\nb")])
         XCTAssertNoThrow(try fine.serializeStrict())
     }
 
@@ -144,7 +144,7 @@ final class ReviewTests: XCTestCase {
             XCTAssertEqual(try VCard(text: card.serialize()).properties.last?.value, value, charset)
         }
         // A charset that isn't known can't be what the bytes are written in.
-        let line = ContentLine(group: nil, name: "NOTE", parameters: [Parameter(name: "CHARSET", value: "x-other")], value: "é")
+        let line = ContentLine(group: nil, name: "NOTE", parameters: [VCardParameter(name: "CHARSET", value: "x-other")], value: "é")
         XCTAssertEqual(ContentLineSerializer().serialize([line], version: .v2_1),
                        "NOTE;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:=C3=A9\r\n")
     }
@@ -153,14 +153,14 @@ final class ReviewTests: XCTestCase {
     func testV21Components() throws {
         let card = try card("ORG:Acme, Inc.;R&D\\; Labs\r\nN:Doe;Jane", version: "2.1")
         XCTAssertEqual(card.properties[1].components, ["Acme, Inc.", "R&D; Labs"])
-        XCTAssertEqual(card.properties[2].structuredName, Name(family: "Doe", given: "Jane"))
+        XCTAssertEqual(card.properties[2].structuredName, VCardName(family: "Doe", given: "Jane"))
         XCTAssertTrue(card.serialize().contains("\r\nORG:Acme, Inc.;R&D\\; Labs\r\n"))
     }
 
     /// 2.1 readers differ on whether a fold in a text adds a space.
     func testLongV21TextHasNoFolds() throws {
         let value = String(repeating: "word ", count: 40) + "end"
-        let text = VCard(properties: [Property(group: nil, name: "NOTE", parameters: [], value: value)]).serialize(version: .v2_1)
+        let text = VCard(properties: [VCardProperty(group: nil, name: "NOTE", parameters: [], value: value)]).serialize(version: .v2_1)
         XCTAssertFalse(text.contains("\r\n "), text)
         XCTAssertTrue(text.components(separatedBy: "\r\n").allSatisfy { $0.utf8.count <= 75 })
         XCTAssertEqual(try VCard(text: text).properties.last?.value, value)
@@ -209,7 +209,7 @@ final class ReviewTests: XCTestCase {
     func testLargeValuesAreFast() throws {
         let start = Date()
         let percent = String(repeating: "=é", count: 100_000)
-        let note = VCard(properties: [Property(group: nil, name: "NOTE", parameters: [], value: percent)])
+        let note = VCard(properties: [VCardProperty(group: nil, name: "NOTE", parameters: [], value: percent)])
         XCTAssertEqual(try VCard(text: note.serialize(version: .v2_1)).properties.last?.value, percent)
         let ampersands = "<vcards><vcard><note><text>" + String(repeating: "&amp;", count: 200_000) + "</text></note></vcard></vcards>"
         XCTAssertEqual(try VCard.parseXCard(ampersands).properties.last?.value.utf8.count, 200_000)

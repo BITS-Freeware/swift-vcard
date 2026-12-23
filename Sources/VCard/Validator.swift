@@ -1,5 +1,5 @@
 /// A single validation finding for a vCard.
-public struct ValidationIssue: Sendable, Equatable {
+public struct VCardValidationIssue: Sendable, Equatable {
     /// How serious the finding is.
     public enum Severity: Sendable, Equatable, CustomStringConvertible {
         case warning
@@ -36,26 +36,26 @@ public struct ValidationIssue: Sendable, Equatable {
 ///
 /// The findings are in a fixed order: the properties that must be there, then
 /// the ones that are there too often, then the values in the order of the card.
-public enum Validator {
+public enum VCardValidator {
     /// Returns all validation findings for a vCard.
-    public static func validate(_ vcard: VCard) -> [ValidationIssue] {
+    public static func validate(_ vcard: VCard) -> [VCardValidationIssue] {
         requiredIssues(vcard) + (vcard.version == .v4_0 ? repeatedIssues(vcard) : []) + valueIssues(vcard)
     }
 
     // MARK: - Cardinality
 
-    private static func requiredIssues(_ vcard: VCard) -> [ValidationIssue] {
-        var issues: [ValidationIssue] = []
+    private static func requiredIssues(_ vcard: VCard) -> [VCardValidationIssue] {
+        var issues: [VCardValidationIssue] = []
         func has(_ name: String) -> Bool { vcard.properties.contains { $0.name == name } }
         func require(_ name: String, code: String) {
             guard !has(name) else { return }
-            issues.append(ValidationIssue(severity: .error, code: code, message: "\(name) property is missing",
+            issues.append(VCardValidationIssue(severity: .error, code: code, message: "\(name) property is missing",
                                           propertyName: name))
         }
         require("VERSION", code: "missing-version")
         let versions = vcard.properties.filter { $0.name == "VERSION" }.count
         if versions > 1 {
-            issues.append(ValidationIssue(
+            issues.append(VCardValidationIssue(
                 severity: .error, code: "duplicate-version",
                 message: "VERSION property appears \(versions) times; it must appear exactly once",
                 propertyName: "VERSION"))
@@ -74,7 +74,7 @@ public enum Validator {
         "LANGUAGE", "N", "PRODID", "REV", "UID",
     ]
 
-    private static func repeatedIssues(_ vcard: VCard) -> [ValidationIssue] {
+    private static func repeatedIssues(_ vcard: VCard) -> [VCardValidationIssue] {
         atMostOne.compactMap { name in
             let properties = vcard.properties.filter { $0.name == name }
             // Properties with the same ALTID are forms of one, and count as
@@ -82,7 +82,7 @@ public enum Validator {
             let altids = properties.compactMap(\.altid)
             let count = properties.count - altids.count + Set(altids).count
             guard count > 1 else { return nil }
-            return ValidationIssue(severity: .error, code: "duplicate-property",
+            return VCardValidationIssue(severity: .error, code: "duplicate-property",
                                    message: "\(name) appears \(count) times; it must appear at most once",
                                    propertyName: name)
         }
@@ -90,13 +90,13 @@ public enum Validator {
 
     // MARK: - Values
 
-    private static func valueIssues(_ vcard: VCard) -> [ValidationIssue] {
+    private static func valueIssues(_ vcard: VCard) -> [VCardValidationIssue] {
         let version = vcard.version
         let isGroup = vcard.properties.contains { $0.name == "KIND" && $0.value.lowercased() == "group" }
-        var issues: [ValidationIssue] = []
+        var issues: [VCardValidationIssue] = []
         for property in vcard.properties {
             func report(_ code: String, _ message: String) {
-                issues.append(ValidationIssue(severity: .error, code: code, message: message, propertyName: property.name))
+                issues.append(VCardValidationIssue(severity: .error, code: code, message: message, propertyName: property.name))
             }
             if let expected = malformedDateType(property, version: version) {
                 report("malformed-date", "\(property.name) value \"\(property.value)\" is not a valid \(expected)")
@@ -117,8 +117,8 @@ public enum Validator {
 
     /// The name of the date or time type that the value should have and does
     /// not, or `nil` when the value is fine.
-    private static func malformedDateType(_ property: Property, version: VCardVersion) -> String? {
-        var type = property.valueType.map { ValueType($0) } ?? ValueType.defaultType(for: property.name)
+    private static func malformedDateType(_ property: VCardProperty, version: VCardVersion) -> String? {
+        var type = property.valueType.map { VCardValueType($0) } ?? VCardValueType.defaultType(for: property.name)
         if version != .v4_0 {
             // In 3.0 and 2.1 a time zone is an offset unless it says that it
             // is a text, and a revision can be a date.

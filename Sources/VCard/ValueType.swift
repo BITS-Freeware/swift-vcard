@@ -1,5 +1,5 @@
 /// The type of a property's value (RFC 6350 section 4).
-public enum ValueType: Sendable, Hashable {
+public enum VCardValueType: Sendable, Hashable {
     case text
     case uri
     case date
@@ -58,7 +58,7 @@ public enum ValueType: Sendable, Hashable {
     ///
     /// Covers RFC 6350 and its extensions (RFC 6474, 6715, 8605, and 9554),
     /// and the text properties that only 3.0 and 2.1 have.
-    public static func defaultType(for propertyName: String) -> ValueType? {
+    public static func defaultType(for propertyName: String) -> VCardValueType? {
         switch propertyName.uppercased() {
         case "ADR", "CATEGORIES", "CLIENTPIDMAP", "EMAIL", "FN", "GENDER", "KIND", "N", "NICKNAME",
              "NOTE", "ORG", "PRODID", "ROLE", "TEL", "TITLE", "TZ", "VERSION", "XML",
@@ -81,7 +81,7 @@ public enum ValueType: Sendable, Hashable {
     }
 }
 
-/// How `Property.value` holds a property's value.
+/// How `VCardProperty.value` holds a property's value.
 enum ValueForm: Equatable {
     /// One text, without its backslash escapes.
     case text
@@ -95,8 +95,8 @@ enum ValueForm: Equatable {
     case raw
 
     init(propertyName: String, valueParameter: String?) {
-        let known = ValueType.defaultType(for: propertyName)
-        let type = valueParameter.map { ValueType($0) } ?? known
+        let known = VCardValueType.defaultType(for: propertyName)
+        let type = valueParameter.map { VCardValueType($0) } ?? known
         guard known != nil, type == .text else {
             // For a property that this library doesn't know, a text may be a
             // list or have components, so it stays as written too.
@@ -112,7 +112,7 @@ enum ValueForm: Equatable {
     }
 }
 
-extension Array where Element == Parameter {
+extension Array where Element == VCardParameter {
     /// The value of the first parameter with this (uppercase) name.
     func value(named name: String) -> String? {
         first { $0.name.uppercased() == name }?.value

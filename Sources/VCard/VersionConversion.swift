@@ -3,24 +3,24 @@ import Foundation
 /// Rewrites a property for another vCard version. The versions write
 /// pictures, sounds, keys, positions, dates, and the preferred entry in
 /// different ways; everything else is the same text in all of them.
-extension Property {
-    func converted(from source: VCardVersion, to target: VCardVersion) -> Property {
+extension VCardProperty {
+    func converted(from source: VCardVersion, to target: VCardVersion) -> VCardProperty {
         guard source != target else { return self }
         var draft = Draft(self)
         if source == .v2_1 { draft.nameBareParameters() }
         if source != .v4_0, target == .v4_0 { draft.convertToV4() }
         if source == .v4_0 { draft.convertFromV4(to: target) }
         if target != .v4_0 { draft.useNames(of: target) }
-        return Property(group: group, name: name, parameters: draft.parameters, value: draft.value)
+        return VCardProperty(group: group, name: name, parameters: draft.parameters, value: draft.value)
     }
 }
 
 private struct Draft {
     let name: String
-    var parameters: [Parameter]
+    var parameters: [VCardParameter]
     var value: String
 
-    init(_ property: Property) {
+    init(_ property: VCardProperty) {
         name = property.name.uppercased()
         parameters = property.parameters
         value = property.value
@@ -32,9 +32,9 @@ private struct Draft {
 
     private mutating func set(_ name: String, _ value: String) {
         if let i = parameters.firstIndex(where: { $0.name == name }) {
-            parameters[i] = Parameter(name: name, value: value)
+            parameters[i] = VCardParameter(name: name, value: value)
         } else {
-            parameters.append(Parameter(name: name, value: value))
+            parameters.append(VCardParameter(name: name, value: value))
         }
     }
 
@@ -51,7 +51,7 @@ private struct Draft {
             let kept = labels.filter { !matches($0.uppercased()) }
             taken += labels.filter { matches($0.uppercased()) }
             if kept.count == labels.count { return parameter }
-            return kept.isEmpty ? nil : Parameter(name: "TYPE", value: kept.joined(separator: ","))
+            return kept.isEmpty ? nil : VCardParameter(name: "TYPE", value: kept.joined(separator: ","))
         }
         return taken
     }
@@ -63,18 +63,18 @@ private struct Draft {
     /// meaning in the other versions.
     mutating func nameBareParameters() {
         var labels: [String] = []
-        var result: [Parameter] = []
+        var result: [VCardParameter] = []
         for parameter in parameters {
             let label = parameter.name.uppercased()
             switch (label, parameter.value) {
             case ("CHARSET", _), ("QUOTED-PRINTABLE", nil), ("7BIT", nil), ("8BIT", nil): continue
-            case ("BASE64", nil): result.append(Parameter(name: "ENCODING", value: "BASE64"))
+            case ("BASE64", nil): result.append(VCardParameter(name: "ENCODING", value: "BASE64"))
             case ("ENCODING", let value?) where !["B", "BASE64"].contains(value.uppercased()): continue
             case (_, nil): labels.append(label)
             default: result.append(parameter)
             }
         }
-        if !labels.isEmpty { result.append(Parameter(name: "TYPE", value: labels.joined(separator: ","))) }
+        if !labels.isEmpty { result.append(VCardParameter(name: "TYPE", value: labels.joined(separator: ","))) }
         parameters = result
     }
 
@@ -82,7 +82,7 @@ private struct Draft {
 
     mutating func convertToV4() {
         if !takeLabels(where: { $0 == "PREF" }).isEmpty, !parameters.contains(where: { $0.name == "PREF" }) {
-            parameters.append(Parameter(name: "PREF", value: "1"))
+            parameters.append(VCardParameter(name: "PREF", value: "1"))
         }
         switch parameters.value(named: "VALUE")?.lowercased() {
         case "url", "cid", "content-id": set("VALUE", "uri")
@@ -113,7 +113,7 @@ private struct Draft {
                 set("VALUE", "utc-offset")
             }
         default:
-            let type = parameters.value(named: "VALUE").map { ValueType($0) } ?? ValueType.defaultType(for: name)
+            let type = parameters.value(named: "VALUE").map { VCardValueType($0) } ?? VCardValueType.defaultType(for: name)
             if let type { value = DateFormat.basic(value, type: type) }
         }
     }
@@ -124,7 +124,7 @@ private struct Draft {
         if parameters.contains(where: { $0.name == "PREF" }) {
             remove("PREF")
             if let i = parameters.lastIndex(where: { $0.name == "TYPE" }), let types = parameters[i].value, !types.isEmpty {
-                parameters[i] = Parameter(name: "TYPE", value: types + ",PREF")
+                parameters[i] = VCardParameter(name: "TYPE", value: types + ",PREF")
             } else {
                 set("TYPE", "PREF")
             }
@@ -139,7 +139,7 @@ private struct Draft {
                 remove("MEDIATYPE")
                 set("ENCODING", "b")
                 if let label = MediaFormat.label(ofMediaType: mediaType) {
-                    parameters.append(Parameter(name: "TYPE", value: label))
+                    parameters.append(VCardParameter(name: "TYPE", value: label))
                 }
             } else if ["uri", nil].contains(parameters.value(named: "VALUE")?.lowercased()) {
                 // The default is an inline value before 4.0.

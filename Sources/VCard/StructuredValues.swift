@@ -7,7 +7,7 @@ import Foundation
 /// Every component is held unescaped; `value` and `init?(value:)` use the
 /// raw escaped form, where `;` separates components, `,` separates list
 /// items and a backslash escapes a separator that is part of the text.
-public struct Name: Sendable, Equatable {
+public struct VCardName: Sendable, Equatable {
     public var family: String
     public var given: String
     public var additional: [String]
@@ -60,7 +60,7 @@ public struct Name: Sendable, Equatable {
 /// The seven components are post office box, extended address, street,
 /// locality, region, postal code and country. Every component is held
 /// unescaped; `value` and `init?(value:)` use the raw escaped form.
-public struct Address: Sendable, Equatable {
+public struct VCardAddress: Sendable, Equatable {
     public var pobox: String
     public var extended: String
     public var street: String

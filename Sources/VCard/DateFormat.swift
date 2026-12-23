@@ -3,16 +3,16 @@
 /// (`1985-04-12T23:20:50-05:00`), as RFC 7095 section 3.5 shows. A text in no
 /// known shape stays as it is.
 enum DateFormat {
-    static func extended(_ value: String, type: ValueType) -> String {
+    static func extended(_ value: String, type: VCardValueType) -> String {
         convert(value, type: type, date: extendedDate, time: extendedTime, zone: extendedZone)
     }
 
-    static func basic(_ value: String, type: ValueType) -> String {
+    static func basic(_ value: String, type: VCardValueType) -> String {
         convert(value, type: type, date: basicDate, time: { $0.filter { $0 != ":" } }, zone: { $0.filter { $0 != ":" } })
     }
 
     private static func convert(
-        _ value: String, type: ValueType,
+        _ value: String, type: VCardValueType,
         date: (Substring) -> String, time: (Substring) -> String, zone: (Substring) -> String
     ) -> String {
         func timeWithZone(_ text: Substring) -> String {

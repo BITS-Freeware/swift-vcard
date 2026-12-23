@@ -4,6 +4,14 @@ All notable changes to swift-vcard are listed here.
 
 ## Unreleased
 
+## 0.2.0 — 2026-12-23
+
+### Changed (names)
+- **Seven public types have new names**, because they are common ones:
+  `Property`, `Parameter`, `Name`, `Address`, `Validator`, `ValidationIssue`,
+  and `ValueType` now start with `VCard`, as in `VCardProperty`. The old names
+  still work, with a warning.
+
 ### Changed (format and behavior)
 
 - **xCard is now the format of RFC 6351.** Version 0.1.0 wrote its own XML, with
@@ -18,14 +26,14 @@ All notable changes to swift-vcard are listed here.
   `ALTID` count as one, and a missing `FN` is an error. It knows every date and
   time form of RFC 6350, `VALUE=text` dates, and the rules of 3.0 and 2.1, and
   it checks `PREF`, `GENDER`, and `MEMBER`.
-- `Property.value` of a URI, and of a property that the library does not know, is
+- `VCardProperty.value` of a URI, and of a property that the library does not know, is
   the value as it is written. It was unescaped before, which lost the difference
-  between a separator and an escaped comma or semicolon. `Property.text` has it
+  between a separator and an escaped comma or semicolon. `VCardProperty.text` has it
   without the escapes.
-- `Name(value:)` and `Address(value:)` accept fewer components (`N:Doe;Jane`)
+- `VCardName(value:)` and `VCardAddress(value:)` accept fewer components (`N:Doe;Jane`)
   and more of them (RFC 9554).
-- The names in `Property`, `ContentLine`, and `Parameter` are always uppercase.
-- `ValueType` has the types of RFC 6350 and `other(_:)`. The cases that no RFC
+- The names in `VCardProperty`, `ContentLine`, and `VCardParameter` are always uppercase.
+- `VCardValueType` has the types of RFC 6350 and `other(_:)`. The cases that no RFC
   has, such as `telPi`, are gone.
 - Changing the version converts pictures, sounds, and keys (`ENCODING=b` and
   `data:` URIs), `GEO`, `TZ`, dates, `VALUE=URL`, and the bare labels of 2.1
@@ -34,7 +42,7 @@ All notable changes to swift-vcard are listed here.
 ### Added
 
 - `VCard.serializeXCard(_:)` and `VCard.parseAllXCard(_:)` for documents with
-  several cards, `Property.text`, and `Property.components`.
+  several cards, `VCardProperty.text`, and `VCardProperty.components`.
 
 ### Fixed
 
@@ -107,8 +115,8 @@ All notable changes to swift-vcard are listed here.
 
 - `VCard(text:)` throws when the text holds more than one card (it used to
   merge them); use `parseAll(text:)`.
-- `Property.value` of the structured properties above keeps backslash
-  escapes; `Name(value:)` / `Address(value:)` take that escaped form.
+- `VCardProperty.value` of the structured properties above keeps backslash
+  escapes; `VCardName(value:)` / `VCardAddress(value:)` take that escaped form.
 - README and API docs: the minimum is Swift 5.10, not "Swift 4.0+".
 
 ## 0.1.0 — 2026-12-01

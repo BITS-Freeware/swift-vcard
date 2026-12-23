@@ -34,7 +34,7 @@ public enum JCardSerializer {
         writeString(property.type, to: &out)
         switch property.content {
         case .values(let values):
-            let type = ValueType(property.type)
+            let type = VCardValueType(property.type)
             for value in values {
                 out += ","
                 write(value, type: type, to: &out)
@@ -64,7 +64,7 @@ public enum JCardSerializer {
         out += "]"
     }
 
-    private static func write(_ value: String, type: ValueType, to out: inout String) {
+    private static func write(_ value: String, type: VCardValueType, to out: inout String) {
         switch type {
         case .boolean where ["true", "false"].contains(value.lowercased()):
             out += value.lowercased()

@@ -8,7 +8,7 @@ import Foundation
 /// so unknown and `X-` properties are represented exactly as written.
 public struct VCard: Sendable, Equatable {
     /// Every property in document order, including `VERSION`.
-    public var properties: [Property]
+    public var properties: [VCardProperty]
 
     /// The vCard version, read from the `VERSION` property. Defaults to 4.0
     /// when the property is absent or has an unrecognized value.
@@ -20,7 +20,7 @@ public struct VCard: Sendable, Equatable {
     }
 
     /// Creates a vCard from an ordered property list.
-    public init(properties: [Property]) {
+    public init(properties: [VCardProperty]) {
         self.properties = properties
     }
 
@@ -61,8 +61,8 @@ public struct VCard: Sendable, Equatable {
         properties = try ContentLineParser().parse(lines: own, version: version)
             .filter { $0.name != "BEGIN" && $0.name != "END" }
             .map { line in
-                guard line.name == "AGENT", line.value.isEmpty, let card = agent.next() else { return Property(line) }
-                return Property(group: line.group, name: line.name, parameters: line.parameters, value: card)
+                guard line.name == "AGENT", line.value.isEmpty, let card = agent.next() else { return VCardProperty(line) }
+                return VCardProperty(group: line.group, name: line.name, parameters: line.parameters, value: card)
             }
     }
 
@@ -229,8 +229,8 @@ public struct VCard: Sendable, Equatable {
     /// statically (cardinality, the required `VERSION` and `FN`, and the shape
     /// of date/time values). Returns one finding per violation; an empty
     /// array means the card is clean.
-    public func validate() -> [ValidationIssue] {
-        Validator.validate(self)
+    public func validate() -> [VCardValidationIssue] {
+        VCardValidator.validate(self)
     }
 
     /// The version that the lines of a card declare, if any.

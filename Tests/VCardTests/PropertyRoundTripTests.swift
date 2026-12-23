@@ -45,37 +45,37 @@ final class PropertyRoundTripTests: XCTestCase {
         (0..<rng.below(3)).map { _ in item(&rng) }
     }
 
-    private func properties(_ rng: inout Rng, version: VCardVersion) -> [Property] {
-        var result: [Property] = []
-        let name = Name(family: text(&rng), given: text(&rng), additional: items(&rng),
+    private func properties(_ rng: inout Rng, version: VCardVersion) -> [VCardProperty] {
+        var result: [VCardProperty] = []
+        let name = VCardName(family: text(&rng), given: text(&rng), additional: items(&rng),
                         honorific: items(&rng), suffix: items(&rng))
-        result.append(Property(group: nil, name: "N", parameters: [], value: name.value))
-        let adr = Address(pobox: text(&rng), extended: text(&rng), street: text(&rng),
+        result.append(VCardProperty(group: nil, name: "N", parameters: [], value: name.value))
+        let adr = VCardAddress(pobox: text(&rng), extended: text(&rng), street: text(&rng),
                           locality: text(&rng), region: text(&rng), postalCode: text(&rng),
                           country: text(&rng))
-        result.append(Property(group: nil, name: "ADR",
-                               parameters: [Parameter(name: "TYPE", value: "home")], value: adr.value))
+        result.append(VCardProperty(group: nil, name: "ADR",
+                               parameters: [VCardParameter(name: "TYPE", value: "home")], value: adr.value))
         let org = VCardText.join((0..<(1 + rng.below(3))).map { _ in text(&rng) }, separator: ";")
-        result.append(Property(group: nil, name: "ORG", parameters: [], value: org))
+        result.append(VCardProperty(group: nil, name: "ORG", parameters: [], value: org))
         let cats = VCardText.join((0..<(1 + rng.below(3))).map { _ in item(&rng) }, separator: ",")
-        result.append(Property(group: nil, name: "CATEGORIES", parameters: [], value: cats))
+        result.append(VCardProperty(group: nil, name: "CATEGORIES", parameters: [], value: cats))
         let nick = VCardText.join((0..<(1 + rng.below(3))).map { _ in item(&rng) }, separator: ",")
-        result.append(Property(group: nil, name: "NICKNAME", parameters: [], value: nick))
+        result.append(VCardProperty(group: nil, name: "NICKNAME", parameters: [], value: nick))
         if version != .v2_1 {
             let gender = VCardText.join([["M", "F", "O", ""][rng.below(4)], text(&rng)], separator: ";")
-            result.append(Property(group: nil, name: "GENDER", parameters: [], value: gender))
+            result.append(VCardProperty(group: nil, name: "GENDER", parameters: [], value: gender))
         }
-        result.append(Property(group: nil, name: "NOTE", parameters: [], value: text(&rng, maxLength: 40)))
-        result.append(Property(group: nil, name: "FN", parameters: [], value: text(&rng)))
+        result.append(VCardProperty(group: nil, name: "NOTE", parameters: [], value: text(&rng, maxLength: 40)))
+        result.append(VCardProperty(group: nil, name: "FN", parameters: [], value: text(&rng)))
         return result
     }
 
-    private func card(_ props: [Property], version: VCardVersion) -> VCard {
-        VCard(properties: [Property(group: nil, name: "VERSION", parameters: [],
+    private func card(_ props: [VCardProperty], version: VCardVersion) -> VCard {
+        VCard(properties: [VCardProperty(group: nil, name: "VERSION", parameters: [],
                                     value: version.versionString)] + props)
     }
 
-    private func body(_ vcard: VCard) -> [Property] {
+    private func body(_ vcard: VCard) -> [VCardProperty] {
         vcard.properties.filter { $0.name != "VERSION" }
     }
 
@@ -134,8 +134,8 @@ final class PropertyRoundTripTests: XCTestCase {
             var rng = Rng(state: UInt64(seed) &+ 5000)
             let value = text(&rng, maxLength: 12)
             for version in [VCardVersion.v3_0, .v4_0] {
-                let props = [Property(group: nil, name: "NOTE",
-                                      parameters: [Parameter(name: "X-LABEL", value: value)],
+                let props = [VCardProperty(group: nil, name: "NOTE",
+                                      parameters: [VCardParameter(name: "X-LABEL", value: value)],
                                       value: "v")]
                 let text = card(props, version: version).serialize(version: version)
                 let parsed = try VCard(text: text)

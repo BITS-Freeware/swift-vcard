@@ -1,5 +1,5 @@
 /// A property as jCard and xCard see it: a name, parameters, and values that
-/// all have a stated type and no backslash escapes. `Property` has the text
+/// all have a stated type and no backslash escapes. `VCardProperty` has the text
 /// of a content line instead; this type is the step between the two.
 struct TypedProperty {
     /// What the property holds.
@@ -29,13 +29,13 @@ struct TypedProperty {
 
 extension TypedProperty {
     /// Reads a property of a 4.0 card.
-    init(_ property: Property) {
+    init(_ property: VCardProperty) {
         group = property.group
         name = property.name
         parameters = Self.groupedParameters(property.parameters)
 
-        var type = property.parameters.value(named: "VALUE").map { ValueType($0) }
-            ?? ValueType.defaultType(for: name)
+        var type = property.parameters.value(named: "VALUE").map { VCardValueType($0) }
+            ?? VCardValueType.defaultType(for: name)
         // The examples of RFC 6350 have offsets without a VALUE, and RFC 7095
         // (appendix B) gives them the type that they should have.
         if name == "TZ", property.valueType == nil, DateFormat.isOffset(property.value[...]) { type = .utcOffset }
@@ -68,7 +68,7 @@ extension TypedProperty {
         }
     }
 
-    private static func groupedParameters(_ parameters: [Parameter]) -> [(name: String, values: [String])] {
+    private static func groupedParameters(_ parameters: [VCardParameter]) -> [(name: String, values: [String])] {
         var result: [(name: String, values: [String])] = []
         for parameter in parameters where parameter.name != "VALUE" {
             let value = parameter.value ?? ""
@@ -85,15 +85,15 @@ extension TypedProperty {
 
 // MARK: - To a content line
 
-extension Property {
+extension VCardProperty {
     /// Makes the property of a 4.0 card.
     init(_ typed: TypedProperty) {
         let name = typed.name.uppercased()
-        var parameters = typed.parameters.map { Parameter(name: $0.name, value: $0.values.joined(separator: ",")) }
-        let defaultType = ValueType.defaultType(for: name)
-        let type = typed.type.lowercased() == TypedProperty.unknown ? nil : ValueType(typed.type)
+        var parameters = typed.parameters.map { VCardParameter(name: $0.name, value: $0.values.joined(separator: ",")) }
+        let defaultType = VCardValueType.defaultType(for: name)
+        let type = typed.type.lowercased() == TypedProperty.unknown ? nil : VCardValueType(typed.type)
         if let type, type != defaultType {
-            parameters.append(Parameter(name: "VALUE", value: type.identifier))
+            parameters.append(VCardParameter(name: "VALUE", value: type.identifier))
         }
 
         let form = ValueForm(propertyName: name, valueParameter: (type ?? defaultType)?.identifier)
@@ -108,7 +108,7 @@ extension Property {
     }
 
     private static func value(
-        of content: TypedProperty.Content, name: String, form: ValueForm, type: ValueType
+        of content: TypedProperty.Content, name: String, form: ValueForm, type: VCardValueType
     ) -> String {
         switch form {
         case .text:
@@ -135,7 +135,7 @@ extension Property {
 }
 
 extension ValueForm {
-    /// The value that `Property` holds for the text of a 3.0 or 4.0 line.
+    /// The value that `VCardProperty` holds for the text of a 3.0 or 4.0 line.
     func modelValue(ofLine text: String) -> String {
         self == .text ? VCardText.unescape(text) : text
     }
