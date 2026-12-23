@@ -4,7 +4,56 @@ All notable changes to swift-vcard are listed here.
 
 ## Unreleased
 
+### Changed (format and behavior)
+
+- **xCard is now the format of RFC 6351.** Version 0.1.0 wrote its own XML, with
+  a `<vCard>` root and uppercase names, that no other software can read, and
+  could not read real xCard. Files in that format can't be read any more.
+- jCard follows RFC 7095: a property that the library does not know has the type
+  `unknown`, groups and lists in parameters are kept, `TEL` is `text` and `REV`
+  is `timestamp`, every date form is in the extended format, and an `ADR` with
+  lists inside a component is a nested array.
+- The validator has the cardinalities of RFC 6350. A card may have several `FN`,
+  `ORG`, `ADR`, `PHOTO`, `NOTE`, `TITLE`, and so on, properties with the same
+  `ALTID` count as one, and a missing `FN` is an error. It knows every date and
+  time form of RFC 6350, `VALUE=text` dates, and the rules of 3.0 and 2.1, and
+  it checks `PREF`, `GENDER`, and `MEMBER`.
+- `Property.value` of a URI, and of a property that the library does not know, is
+  the value as it is written. It was unescaped before, which lost the difference
+  between a separator and an escaped comma or semicolon. `Property.text` has it
+  without the escapes.
+- `Name(value:)` and `Address(value:)` accept fewer components (`N:Doe;Jane`)
+  and more of them (RFC 9554).
+- The names in `Property`, `ContentLine`, and `Parameter` are always uppercase.
+- `ValueType` has the types of RFC 6350 and `other(_:)`. The cases that no RFC
+  has, such as `telPi`, are gone.
+- Changing the version converts pictures, sounds, and keys (`ENCODING=b` and
+  `data:` URIs), `GEO`, `TZ`, dates, `VALUE=URL`, and the bare labels of 2.1
+  (`TEL;HOME`), not only `PREF`.
+
+### Added
+
+- `VCard.serializeXCard(_:)` and `VCard.parseAllXCard(_:)` for documents with
+  several cards, `Property.text`, and `Property.components`.
+
 ### Fixed
+
+- A name, group, or parameter name with a line break or a `:` in it could add a
+  line to the output. Such characters are now written as `-`, control characters
+  are left out, and `serializeStrict()` throws for both.
+- The properties of a 2.1 `AGENT` card were added to its parent. The card is now
+  the value of `AGENT`. A card without `END:VCARD` no longer takes the next card
+  with it.
+- `SORT-AS="Harten","Rene"` lost its inner quotes to the value, and line breaks
+  in a `LABEL` were read as `\n`.
+- 2.1: a comma in a component is text and is not written with a backslash, the
+  charsets `windows-125x`, `ISO-8859-2`, `Shift_JIS`, `EUC-JP`, and
+  `ISO-2022-JP` are read, a text in an unknown charset is written as UTF-8 and
+  says so, and a long text has soft line breaks instead of folds.
+- A byte order mark, a lowercase `version:3.0`, and extra spaces in base64 are
+  read.
+- Large quoted-printable values and xCard texts with many entities took time
+  that grows with the square of their size.
 
 - A line break in a structured value (`N`, `ADR`, `ORG`, `NICKNAME`, ...) is escaped as `\n` when writing 3.0 and 4.0, so a value can no longer add a content line. A lone CR in any text value is escaped the same way.
 - `N`, `ADR`, `ORG`, `GENDER`, `GEO`, `CATEGORIES` and `NICKNAME` round-trip:
@@ -40,8 +89,6 @@ All notable changes to swift-vcard are listed here.
   joining many soft-broken lines is linear instead of quadratic.
 - `VCard.parseAll(text:)` no longer ends a card at a folded line that reads
   `END:VCARD`.
-- xCard attribute values escape quotes and line breaks; xCard parameters are
-  read in a fixed (sorted) order.
 - `PID` lists are written without quotes, like `TYPE`.
 
 ### Added
@@ -61,11 +108,7 @@ All notable changes to swift-vcard are listed here.
 - `VCard(text:)` throws when the text holds more than one card (it used to
   merge them); use `parseAll(text:)`.
 - `Property.value` of the structured properties above keeps backslash
-  escapes; `Name(value:)` / `Address(value:)` take that escaped form and
-  return nil unless the component count is exactly 5 / 7.
-- jCard/xCard shape `ORG`/`GENDER` with several components as arrays (xCard:
-  repeated `<text>`), and `CATEGORIES`/`NICKNAME` as one array element (xCard:
-  `<text>`) per item.
+  escapes; `Name(value:)` / `Address(value:)` take that escaped form.
 - README and API docs: the minimum is Swift 5.10, not "Swift 4.0+".
 
 ## 0.1.0 — 2026-12-01

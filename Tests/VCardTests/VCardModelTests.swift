@@ -115,9 +115,12 @@ final class StructuredValueTests: XCTestCase {
         XCTAssertEqual(name?.value, "Perreault;Simon;;;ing. jr,M.Sc.")
     }
 
-    func testNameMalformed() {
-        XCTAssertNil(Name(value: "only;two"))
-        XCTAssertNil(Name(value: "a;b;c;d"))
+    func testNameWithAnotherNumberOfComponents() {
+        // 2.1 and 3.0 cards leave out the ones at the end; RFC 9554 adds two.
+        XCTAssertEqual(Name(value: "Doe;Jane"), Name(family: "Doe", given: "Jane"))
+        XCTAssertEqual(Name(value: ""), Name(family: "", given: ""))
+        XCTAssertEqual(Name(value: "a;b;c;d;e;f;g"),
+                       Name(family: "a", given: "b", additional: ["c"], honorific: ["d"], suffix: ["e"]))
     }
 
     func testAddressParse() {
@@ -132,11 +135,13 @@ final class StructuredValueTests: XCTestCase {
         XCTAssertEqual(address?.value, ";Suite D2-630;2875 Laurier;Quebec;QC;G1V 2M2;Canada")
     }
 
-    func testAddressMalformed() {
-        XCTAssertNil(Address(value: "one;two"))
+    func testAddressWithAnotherNumberOfComponents() {
+        XCTAssertEqual(Address(value: ";;1 Main St")?.street, "1 Main St")
+        XCTAssertEqual(Address(value: ";;1 Main St")?.country, "")
+        XCTAssertEqual(Address(value: ";;a;b;c;d;e;f;g")?.country, "e")
     }
 
-    // Property accessors return nil for non-N/ADR or malformed values.
+    // Property accessors return nil for other properties.
     func testPropertyAccessors() throws {
         let card = try VCard(text: "BEGIN:VCARD\r\nVERSION:4.0\r\nN:Doe;J.;;;\r\nADR;TYPE=work:;Suite;Street;City;ST;123;US\r\nFN:x\r\nEND:VCARD\r\n")
         let n = card.properties.first { $0.name == "N" }

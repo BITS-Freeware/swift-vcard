@@ -1,5 +1,3 @@
-import Foundation
-
 /// A single validation finding for a vCard.
 public struct ValidationIssue: Sendable, Equatable {
     /// How serious the finding is.
@@ -32,231 +30,105 @@ public struct ValidationIssue: Sendable, Equatable {
     }
 }
 
-/// Validates a vCard against the RFC 6350 rules that are practical to check
-/// statically: property cardinality, the recommended `FN` property, and the
-/// shape of date/time values.
+/// Checks a vCard against the rules of its version that do not need more than
+/// the card: which properties it must have, how often each may be there, and
+/// the shape of dates, times, and a few other values.
 ///
-/// Findings are returned in a stable order (cardinality, then `FN`, then
-/// dates) so tests can compare them directly.
+/// The findings are in a fixed order: the properties that must be there, then
+/// the ones that are there too often, then the values in the order of the card.
 public enum Validator {
     /// Returns all validation findings for a vCard.
     public static func validate(_ vcard: VCard) -> [ValidationIssue] {
-        var issues: [ValidationIssue] = []
-        issues += cardinalityIssues(vcard)
-        issues += missingFNIssue(vcard)
-        issues += dateIssues(vcard)
-        return issues
+        requiredIssues(vcard) + (vcard.version == .v4_0 ? repeatedIssues(vcard) : []) + valueIssues(vcard)
     }
 
     // MARK: - Cardinality
 
-    /// Properties that must appear at most once (RFC 6350 Section 6.2).
-    private static let atMostOne: Set<String> = [
-        "UID", "N", "FN", "ORG", "BDAY", "ANNIVERSARY", "ADR",
-        "PHOTO", "SOUND", "LOGO", "NOTE", "REV", "TZ", "LANG",
-        "TITLE", "ROLE"
-    ]
-
-    private static func cardinalityIssues(_ vcard: VCard) -> [ValidationIssue] {
+    private static func requiredIssues(_ vcard: VCard) -> [ValidationIssue] {
         var issues: [ValidationIssue] = []
-        var counts: [String: Int] = [:]
-        for property in vcard.properties {
-            counts[property.name, default: 0] += 1
+        func has(_ name: String) -> Bool { vcard.properties.contains { $0.name == name } }
+        func require(_ name: String, code: String) {
+            guard !has(name) else { return }
+            issues.append(ValidationIssue(severity: .error, code: code, message: "\(name) property is missing",
+                                          propertyName: name))
         }
-        // VERSION must appear exactly once.
-        let versionCount = counts["VERSION", default: 0]
-        if versionCount == 0 {
-            issues.append(ValidationIssue(
-                severity: .error, code: "missing-version",
-                message: "VERSION property is missing",
-                propertyName: "VERSION"))
-        } else if versionCount > 1 {
+        require("VERSION", code: "missing-version")
+        let versions = vcard.properties.filter { $0.name == "VERSION" }.count
+        if versions > 1 {
             issues.append(ValidationIssue(
                 severity: .error, code: "duplicate-version",
-                message: "VERSION property appears \(versionCount) times; it must appear exactly once",
+                message: "VERSION property appears \(versions) times; it must appear exactly once",
                 propertyName: "VERSION"))
         }
-        // The at-most-one properties must not appear more than once.
-        for name in atMostOne.sorted() {
-            let count = counts[name, default: 0]
-            if count > 1 {
-                issues.append(ValidationIssue(
-                    severity: .error, code: "duplicate-property",
-                    message: "\(name) appears \(count) times; it must appear at most once",
-                    propertyName: name))
-            }
-        }
+        // RFC 6350 section 6.2.1, RFC 2426 sections 3.1.1 and 3.1.2, and
+        // vCard 2.1, where only N is required.
+        if vcard.version != .v2_1 { require("FN", code: "missing-fn") }
+        if vcard.version != .v4_0 { require("N", code: "missing-n") }
         return issues
     }
 
-    // MARK: - FN
+    /// The properties with the cardinality `*1`: RFC 6350 section 6, RFC 6474,
+    /// and RFC 9554.
+    private static let atMostOne = [
+        "ANNIVERSARY", "BDAY", "BIRTHPLACE", "CREATED", "DEATHDATE", "DEATHPLACE", "GENDER", "KIND",
+        "LANGUAGE", "N", "PRODID", "REV", "UID",
+    ]
 
-    /// `FN` is optional but recommended (RFC 6350 Section 6.3.2). A vCard
-    /// without one gets a warning.
-    private static func missingFNIssue(_ vcard: VCard) -> [ValidationIssue] {
-        let hasFN = vcard.properties.contains { $0.name == "FN" }
-        guard !hasFN else { return [] }
-        return [ValidationIssue(
-            severity: .warning, code: "missing-fn",
-            message: "FN property is missing; a friendly name is recommended",
-            propertyName: "FN")]
+    private static func repeatedIssues(_ vcard: VCard) -> [ValidationIssue] {
+        atMostOne.compactMap { name in
+            let properties = vcard.properties.filter { $0.name == name }
+            // Properties with the same ALTID are forms of one, and count as
+            // one (section 5.4).
+            let altids = properties.compactMap(\.altid)
+            let count = properties.count - altids.count + Set(altids).count
+            guard count > 1 else { return nil }
+            return ValidationIssue(severity: .error, code: "duplicate-property",
+                                   message: "\(name) appears \(count) times; it must appear at most once",
+                                   propertyName: name)
+        }
     }
 
-    // MARK: - Dates
+    // MARK: - Values
 
-    /// Checks the shape of date/time values for the properties whose value
-    /// type is date-based.
-    private static func dateIssues(_ vcard: VCard) -> [ValidationIssue] {
+    private static func valueIssues(_ vcard: VCard) -> [ValidationIssue] {
+        let version = vcard.version
+        let isGroup = vcard.properties.contains { $0.name == "KIND" && $0.value.lowercased() == "group" }
         var issues: [ValidationIssue] = []
         for property in vcard.properties {
-            let name = property.name.uppercased()
-            switch name {
-            case "BDAY", "ANNIVERSARY":
-                if !isValidDateAndOrTime(property.value) {
-                    issues.append(ValidationIssue(
-                        severity: .error, code: "malformed-date",
-                        message: "\(name) value \"\(property.value)\" is not a valid date-and-or-time",
-                        propertyName: name))
-                }
-            case "REV":
-                if !isValidDateTimeStamp(property.value) {
-                    issues.append(ValidationIssue(
-                        severity: .error, code: "malformed-date",
-                        message: "REV value \"\(property.value)\" is not a valid date-time-stamp",
-                        propertyName: name))
-                }
-            case "TZ":
-                if !isValidUtcOffset(property.value) {
-                    issues.append(ValidationIssue(
-                        severity: .error, code: "malformed-date",
-                        message: "TZ value \"\(property.value)\" is not a valid utc-offset",
-                        propertyName: name))
-                }
-            default:
-                break
+            func report(_ code: String, _ message: String) {
+                issues.append(ValidationIssue(severity: .error, code: code, message: message, propertyName: property.name))
+            }
+            if let expected = malformedDateType(property, version: version) {
+                report("malformed-date", "\(property.name) value \"\(property.value)\" is not a valid \(expected)")
+            }
+            guard version == .v4_0 else { continue }
+            if let pref = property.parameterValue("PREF"), !(Int(pref).map { (1...100).contains($0) } ?? false) {
+                report("malformed-pref", "\(property.name) has PREF \"\(pref)\"; it must be a number from 1 to 100")
+            }
+            if property.name == "GENDER", let sex = property.components.first, !["", "M", "F", "O", "N", "U"].contains(sex) {
+                report("malformed-gender", "GENDER has the sex \"\(sex)\"; it must be M, F, O, N, U, or empty")
+            }
+            if property.name == "MEMBER", !isGroup {
+                report("member-without-group", "MEMBER is only for a card whose KIND is group")
             }
         }
         return issues
     }
-}
 
-// MARK: - Date shape checks
-//
-// These validate the vCard *basic* format (the form stored in the model):
-// dates as `YYYYMMDD` or `--MMDD`, times as `HHMM`/`HHMMSS` with an
-// optional zone, and date-times as date + `T` + time.
-
-/// A date-and-or-time value: a date, a time, or a date followed by a time.
-func isValidDateAndOrTime(_ value: String) -> Bool {
-    if value.isEmpty { return false }
-    if let tIndex = value.firstIndex(of: "T") {
-        let datePart = String(value[..<tIndex])
-        let timePart = String(value[value.index(after: tIndex)...])
-        return isValidDate(datePart) && isValidTime(timePart)
-    }
-    // No T: either a plain date or a plain time.
-    return isValidDate(value) || isValidTime(value)
-}
-
-/// A date-time-stamp value: a date-time with a `Z` zone (RFC 3339).
-func isValidDateTimeStamp(_ value: String) -> Bool {
-    guard let tIndex = value.firstIndex(of: "T") else { return false }
-    let datePart = String(value[..<tIndex])
-    let timePart = String(value[value.index(after: tIndex)...])
-    guard isValidDate(datePart), isValidTime(timePart) else { return false }
-    // The zone must be present and be `Z` or a numeric offset.
-    guard let zone = trailingZone(of: timePart), !zone.isEmpty else { return false }
-    return zone == "Z" || isNumericOffset(zone)
-}
-
-/// A utc-offset value: `+HHMM`, `-HHMM`, `+HH` or `-HH`.
-func isValidUtcOffset(_ value: String) -> Bool {
-    isNumericOffset(value)
-}
-
-/// A date: `YYYYMMDD` (8 digits) or `--MMDD` (two dashes + 4 digits).
-private func isValidDate(_ value: String) -> Bool {
-    if value.count == 8, isAllDigits(value) {
-        // YYYY MM DD
-        return field(value, at: 4, in: 1...12) && field(value, at: 6, in: 1...31)
-    }
-    if value.hasPrefix("--"), value.count == 6,
-       isAllDigits(String(value.dropFirst(2))) {
-        // -- MM DD
-        return field(value, at: 2, in: 1...12) && field(value, at: 4, in: 1...31)
-    }
-    return false
-}
-
-/// A time: `HHMM` or `HHMMSS`, with an optional trailing zone.
-private func isValidTime(_ value: String) -> Bool {
-    let (timePart, zone) = splitTrailingZone(value)
-    guard zone.isEmpty || zone == "Z" || isNumericOffset(zone) else { return false }
-    if timePart.count == 4, isAllDigits(timePart) {
-        // HH MM
-        return field(timePart, at: 0, in: 0...23) && field(timePart, at: 2, in: 0...59)
-    }
-    if timePart.count == 6, isAllDigits(timePart) {
-        // HH MM SS
-        return field(timePart, at: 0, in: 0...23)
-            && field(timePart, at: 2, in: 0...59)
-            && field(timePart, at: 4, in: 0...59)
-    }
-    return false
-}
-
-// MARK: - Helpers
-
-/// True when every character is an ASCII digit.
-private func isAllDigits(_ value: String) -> Bool {
-    !value.isEmpty && value.allSatisfy { $0.isASCII && $0.isNumber }
-}
-
-/// True when the value is a numeric zone offset: `+HHMM` or `-HHMM`.
-/// (RFC 6350 `utc-offset` / `time-zone` require exactly four digits.)
-private func isNumericOffset(_ value: String) -> Bool {
-    guard let first = value.first, first == "+" || first == "-" else { return false }
-    let digits = String(value.dropFirst())
-    return digits.count == 4 && isAllDigits(digits)
-}
-
-/// Splits a time value into its numeric part and a trailing zone (`Z`,
-/// `+HHMM`, `-HHMM`, `+HH` or `-HH`).
-private func splitTrailingZone(_ value: String) -> (String, String) {
-    if value.hasSuffix("Z") {
-        return (String(value.dropLast()), "Z")
-    }
-    guard let last = value.last, last.isNumber else { return (value, "") }
-    var index = value.index(before: value.endIndex)
-    while index > value.startIndex {
-        let c = value[index]
-        if c == "+" || c == "-" {
-            let offset = String(value[index...])
-            let digits = String(offset.dropFirst())
-            if (digits.count == 2 || digits.count == 4) && isAllDigits(digits) {
-                return (String(value[..<index]), offset)
-            }
-            break
+    /// The name of the date or time type that the value should have and does
+    /// not, or `nil` when the value is fine.
+    private static func malformedDateType(_ property: Property, version: VCardVersion) -> String? {
+        var type = property.valueType.map { ValueType($0) } ?? ValueType.defaultType(for: property.name)
+        if version != .v4_0 {
+            // In 3.0 and 2.1 a time zone is an offset unless it says that it
+            // is a text, and a revision can be a date.
+            if property.name == "TZ", property.valueType == nil { type = .utcOffset }
+            if property.name == "REV" { type = .dateAndOrTime }
         }
-        index = value.index(before: index)
+        guard let type, let isValid = DateFormat.check(for: type) else { return nil }
+        // The older versions also have the extended format.
+        let value = version == .v4_0 ? property.value : DateFormat.basic(property.value, type: type)
+        let isFine = value.split(separator: ",", omittingEmptySubsequences: false).allSatisfy(isValid)
+        return isFine ? nil : type.identifier
     }
-    return (value, "")
-}
-
-/// Returns the trailing zone of a time value, or `nil` when there is none.
-private func trailingZone(of value: String) -> String? {
-    let (_, zone) = splitTrailingZone(value)
-    return zone.isEmpty ? nil : zone
-}
-
-/// Reads the two-digit field starting at `offset` in a packed numeric
-/// value and checks it is within `range`.
-private func field(_ value: String, at offset: Int, in range: ClosedRange<Int>) -> Bool {
-    let start = value.index(value.startIndex, offsetBy: offset)
-    guard value.index(start, offsetBy: 2, limitedBy: value.endIndex) != nil else {
-        return false
-    }
-    let end = value.index(start, offsetBy: 2)
-    guard let fieldValue = Int(value[start..<end]) else { return false }
-    return range.contains(fieldValue)
 }

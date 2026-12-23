@@ -1,13 +1,19 @@
 /// A single vCard property in the model.
 ///
-/// `value` is the unescaped value (the content-line layer has already
-/// removed backslash escapes or decoded 2.1 quoted-printable), except for
-/// the multi-component properties (`N`, `ADR`, `ORG`, `GENDER`, `GEO`,
-/// `CATEGORIES`, `NICKNAME`), which keep their backslash escapes; read those
-/// through `structuredName`, `structuredAddress` or split them with the
-/// escape rules in mind. The value
-/// type is carried by the `VALUE` parameter, 4.0-style, so unknown and `X-`
-/// properties are represented exactly as written.
+/// What `value` holds depends on the property:
+///
+/// - For a property with one text, such as `FN` or `NOTE`, it is the text
+///   itself, without backslash escapes.
+/// - `N`, `ADR`, `ORG`, `GENDER`, `CATEGORIES`, and `NICKNAME` have several
+///   texts in one value, so it keeps the backslash escapes that tell a
+///   separator from a character of a text. Read them with `components`,
+///   `structuredName`, or `structuredAddress`.
+/// - For a URI, a date, a number, and any property that this library does not
+///   know, it is the value as it is written. `text` removes the escapes.
+///
+/// A 2.1 value has no quoted-printable encoding, and its components have the
+/// escapes of the later versions. The value type is in the `VALUE` parameter,
+/// as in 4.0.
 public struct Property: Sendable, Equatable {
     /// The group prefix, if any (for example `item1` in `item1.TEL`).
     public let group: String?
@@ -20,7 +26,7 @@ public struct Property: Sendable, Equatable {
 
     public init(group: String?, name: String, parameters: [Parameter], value: String) {
         self.group = group
-        self.name = name
+        self.name = name.uppercased()
         self.parameters = parameters
         self.value = value
     }
@@ -38,15 +44,13 @@ public struct Property: Sendable, Equatable {
     /// The value of the first parameter with the given (case-insensitive)
     /// name, or nil.
     public func parameterValue(_ name: String) -> String? {
-        for parameter in parameters where parameter.name.caseInsensitiveCompare(name) == .orderedSame {
-            return parameter.value
-        }
-        return nil
+        parameters.value(named: name.uppercased())
     }
 
     /// Whether a parameter with the given (case-insensitive) name is present.
     public func hasParameter(_ name: String) -> Bool {
-        parameters.contains { $0.name.caseInsensitiveCompare(name) == .orderedSame }
+        let name = name.uppercased()
+        return parameters.contains { $0.name == name }
     }
 
     /// The value type from the `VALUE` parameter, if present.
@@ -67,31 +71,40 @@ public struct Property: Sendable, Equatable {
     /// The type labels from all `TYPE` parameters, comma-split and
     /// flattened, in order.
     public var types: [String] {
-        var result: [String] = []
-        for parameter in parameters where parameter.name.caseInsensitiveCompare("TYPE") == .orderedSame {
-            guard let value = parameter.value else { continue }
-            result += value.split(separator: ",", omittingEmptySubsequences: false)
-                .map { $0.trimmingCharacters(in: .whitespaces) }
-        }
-        return result
+        parameters.filter { $0.name == "TYPE" }.flatMap { $0.value.map(VCardText.labels) ?? [] }
     }
 
     /// Whether a `TYPE` label equal to `type` (case-insensitive) is present.
     public func hasType(_ type: String) -> Bool {
-        types.contains { $0.caseInsensitiveCompare(type) == .orderedSame }
+        let type = type.uppercased()
+        return types.contains { $0.uppercased() == type }
     }
 
     // MARK: - Structured value accessors
 
-    /// The structured `N` value, or nil when the property is not `N` or the
-    /// value is not well-formed.
+    /// The whole value as text, without backslash escapes.
+    public var text: String {
+        ValueForm(propertyName: name, valueParameter: valueType) == .text ? value : VCardText.unescape(value)
+    }
+
+    /// The components of the value, without backslash escapes: the texts
+    /// between the semicolons, or between the commas for `CATEGORIES` and
+    /// `NICKNAME`. A property with one text has one component.
+    public var components: [String] {
+        switch ValueForm(propertyName: name, valueParameter: valueType) {
+        case .text: return [value]
+        case .list: return VCardText.components(value, separator: ",")
+        case .structured, .raw: return VCardText.components(value, separator: ";")
+        }
+    }
+
+    /// The structured `N` value, or nil when the property is not `N`.
     public var structuredName: Name? {
         guard name == "N" else { return nil }
         return Name(value: value)
     }
 
-    /// The structured `ADR` value, or nil when the property is not `ADR` or
-    /// the value is not well-formed.
+    /// The structured `ADR` value, or nil when the property is not `ADR`.
     public var structuredAddress: Address? {
         guard name == "ADR" else { return nil }
         return Address(value: value)

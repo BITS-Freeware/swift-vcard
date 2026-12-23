@@ -67,11 +67,12 @@ final class UnicodeRobustnessTests: XCTestCase {
         XCTAssertEqual(back?.parameterValue("X-LABEL"), label)
     }
 
-    func testXCardParameterOrderIsDeterministic() throws {
-        let xml = "<vCard><note x-b=\"1\" x-a=\"2\" x-c=\"3\"><text>v</text></note></vCard>"
+    func testXCardParameterOrderIsKept() throws {
+        let xml = "<vcards><vcard><note><parameters><x-b><unknown>1</unknown></x-b><x-a><unknown>2</unknown></x-a>"
+            + "<x-c><unknown>3</unknown></x-c></parameters><text>v</text></note></vcard></vcards>"
         for _ in 0..<5 {
             let names = try VCard.parseXCard(xml).properties.last?.parameters.map(\.name)
-            XCTAssertEqual(names, ["X-A", "X-B", "X-C"])
+            XCTAssertEqual(names, ["X-B", "X-A", "X-C"])
         }
     }
 

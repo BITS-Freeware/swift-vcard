@@ -30,11 +30,11 @@ public struct Name: Sendable, Equatable {
 
     /// Parses a raw (still escaped) `N` value. The value is split on its
     /// unescaped semicolons, then every component is unescaped; the list
-    /// components are split on unescaped commas first. Returns nil when the
-    /// value does not have exactly five components.
+    /// components are split on unescaped commas first. A component that isn't
+    /// there is empty, and the ones after the fifth (RFC 9554 adds two) are
+    /// left out.
     public init?(value: String) {
-        let fields = VCardText.splitUnescaped(value, on: ";")
-        guard fields.count == 5 else { return nil }
+        let fields = VCardText.splitUnescaped(value, on: ";") + Array(repeating: "", count: 4)
         self.family = VCardText.unescape(fields[0])
         self.given = VCardText.unescape(fields[1])
         self.additional = splitList(fields[2])
@@ -88,11 +88,11 @@ public struct Address: Sendable, Equatable {
     }
 
     /// Parses a raw (still escaped) `ADR` value. The value is split on its
-    /// unescaped semicolons and each component is then unescaped. Returns
-    /// nil when the value does not have exactly seven components.
+    /// unescaped semicolons and each component is then unescaped. A
+    /// component that isn't there is empty, and the ones after the seventh
+    /// (RFC 9554 adds eleven) are left out.
     public init?(value: String) {
-        let fields = VCardText.splitUnescaped(value, on: ";")
-        guard fields.count == 7 else { return nil }
+        let fields = VCardText.splitUnescaped(value, on: ";") + Array(repeating: "", count: 6)
         let text = fields.map(VCardText.unescape)
         self.pobox = text[0]
         self.extended = text[1]

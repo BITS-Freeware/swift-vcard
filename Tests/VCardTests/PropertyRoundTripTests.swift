@@ -90,7 +90,17 @@ final class PropertyRoundTripTests: XCTestCase {
                 if version == .v2_1 {
                     // 2.1 writing adds ENCODING/CHARSET parameters; compare the data.
                     XCTAssertEqual(body(parsed).map(\.name), props.map(\.name), "seed \(seed)")
-                    XCTAssertEqual(body(parsed).map(\.value), props.map(\.value),
+                    // 2.1 has no lists inside a component, and a component
+                    // that ends in a backslash gets a space after it.
+                    let expected = props.map { property -> [String] in
+                        guard property.components.count > 1, property.name != "CATEGORIES", property.name != "NICKNAME"
+                        else { return property.components }
+                        let last = property.components.count - 1
+                        return property.components.enumerated().map {
+                            $0.offset < last && $0.element.unicodeScalars.last == "\\" ? $0.element + " " : $0.element
+                        }
+                    }
+                    XCTAssertEqual(body(parsed).map(\.components), expected,
                                    "version \(version) seed \(seed)\n\(text)")
                 } else {
                     XCTAssertEqual(body(parsed), props, "version \(version) seed \(seed)\n\(text)")

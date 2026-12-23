@@ -1,8 +1,8 @@
 import XCTest
 @testable import VCard
 
-/// Tests for the RFC 6350 validator: cardinality, the recommended `FN`
-/// property, and the shape of date/time values.
+/// Tests for the validator: cardinality, the required properties, and the
+/// shape of date/time values.
 final class ValidatorTests: XCTestCase {
 
     // MARK: - Helpers
@@ -82,14 +82,14 @@ final class ValidatorTests: XCTestCase {
 
     // MARK: - FN
 
-    func testMissingFNIsAWarning() {
+    func testMissingFNIsAnError() {
         let vcard = card([
             prop("VERSION", "4.0"),
             prop("N", "Doe;Alice;;;"),
         ])
         let issues = Validator.validate(vcard)
         XCTAssertTrue(issues.contains { $0.code == "missing-fn"
-            && $0.severity == .warning })
+            && $0.severity == .error })
     }
 
     // MARK: - Dates
@@ -128,11 +128,11 @@ final class ValidatorTests: XCTestCase {
     }
 
     func testMalformedRevIsAnError() {
-        // REV must be a date-time-stamp with a zone.
+        // REV must be a timestamp: a whole date and a whole time.
         let vcard = card([
             prop("VERSION", "4.0"),
             prop("FN", "Alice"),
-            prop("REV", "20240101T000000"),  // missing zone
+            prop("REV", "20240101T0000"),  // no seconds
         ])
         XCTAssertTrue(Validator.validate(vcard)
             .contains { $0.code == "malformed-date" && $0.propertyName == "REV" })
@@ -152,7 +152,7 @@ final class ValidatorTests: XCTestCase {
         let vcard = card([
             prop("VERSION", "4.0"),
             prop("FN", "Alice"),
-            prop("TZ", "5:00"),  // missing sign
+            prop("TZ", "5:00", params: [Parameter(name: "VALUE", value: "utc-offset")]),  // missing sign
         ])
         XCTAssertTrue(Validator.validate(vcard)
             .contains { $0.code == "malformed-date" && $0.propertyName == "TZ" })
@@ -173,30 +173,35 @@ final class ValidatorTests: XCTestCase {
 
     // MARK: - Date shape primitives
 
-    func testDateAndOrTimeShapes() {
-        XCTAssertTrue(isValidDateAndOrTime("19850412"))
-        XCTAssertTrue(isValidDateAndOrTime("--0203"))
-        XCTAssertTrue(isValidDateAndOrTime("1430"))
-        XCTAssertTrue(isValidDateAndOrTime("19850412T1430"))
-        XCTAssertTrue(isValidDateAndOrTime("19850412T143000-0500"))
-        XCTAssertFalse(isValidDateAndOrTime(""))
-        XCTAssertFalse(isValidDateAndOrTime("1985-04-12"))
-        XCTAssertFalse(isValidDateAndOrTime("19851301"))  // month 13
-        XCTAssertFalse(isValidDateAndOrTime("19850432"))  // day 32
+    private func isValid(_ value: String, _ type: ValueType) throws -> Bool {
+        try XCTUnwrap(DateFormat.check(for: type))(value[...])
     }
 
-    func testDateTimeStampShapes() {
-        XCTAssertTrue(isValidDateTimeStamp("20240101T000000Z"))
-        XCTAssertTrue(isValidDateTimeStamp("20240101T000000+0500"))
-        XCTAssertFalse(isValidDateTimeStamp("20240101T000000"))  // no zone
-        XCTAssertFalse(isValidDateTimeStamp("20240101"))         // no time
-    }
-
-    func testUtcOffsetShapes() {
-        XCTAssertTrue(isValidUtcOffset("-0500"))
-        XCTAssertTrue(isValidUtcOffset("+0530"))
-        XCTAssertFalse(isValidUtcOffset("0500"))   // no sign
-        XCTAssertFalse(isValidUtcOffset("+05"))    // needs 4 digits
-        XCTAssertFalse(isValidUtcOffset("Z"))      // not an offset
+    /// The examples of RFC 6350 section 4.3, and values just outside them.
+    func testShapes() throws {
+        let valid: [(ValueType, [String])] = [
+            (.date, ["19850412", "1985-04", "1985", "--0412", "---12", "--04", "20240229", "--0229"]),
+            (.time, ["102200", "1022", "10", "-2200", "--00", "102200Z", "102200-0800", "235960", "10+02", "-22"]),
+            (.dateTime, ["19961022T140000", "--1022T1400", "---22T14", "19961022T14Z"]),
+            (.dateAndOrTime, ["19961022T140000", "--1022T1400", "---22T14", "19850412", "1985-04", "1985", "--0412",
+                              "---12", "T102200", "T1022", "T10", "T-2200", "T--00", "T102200Z", "T102200-0800"]),
+            (.timestamp, ["19961022T140000", "19961022T140000Z", "19961022T140000-05", "19961022T140000-0500"]),
+            (.utcOffset, ["-0500", "+0530", "+05"]),
+        ]
+        for (type, values) in valid {
+            for value in values { XCTAssertTrue(try isValid(value, type), "\(type.identifier) \(value)") }
+        }
+        let invalid: [(ValueType, [String])] = [
+            (.date, ["", "1985-04-12", "19851301", "19850432", "19850229", "19000229", "198504", "--13", "---32", "----",
+                     "1985-4", "१९८५", "+985", "T10"]),
+            (.time, ["", "2400", "1060", "101", "10220", "--2200", "---00", "10:22", "T10", "102200+5", "102200z", "-"]),
+            (.dateTime, ["19961022", "1996-10T14", "19961022T", "19961022T-2200", "T10"]),
+            (.dateAndOrTime, ["", "T", "1430Z", "1985-04-12", "19850412T", "19850412 10"]),
+            (.timestamp, ["20240101", "20240101T0000", "--0101T000000Z", "20240101T000000 Z"]),
+            (.utcOffset, ["0500", "Z", "+5", "+05:00", "+2400", "+0560", ""]),
+        ]
+        for (type, values) in invalid {
+            for value in values { XCTAssertFalse(try isValid(value, type), "\(type.identifier) \(value)") }
+        }
     }
 }
