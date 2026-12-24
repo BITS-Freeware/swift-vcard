@@ -2,9 +2,9 @@
 
 All notable changes to swift-vcard are listed here.
 
-## Unreleased
+## [Unreleased]
 
-## 0.2.0 — 2026-12-23
+## [0.2.0] - 2026-12-23
 
 ### Changed (names)
 - **Seven public types have new names**, because they are common ones:
@@ -119,7 +119,7 @@ All notable changes to swift-vcard are listed here.
   escapes; `VCardName(value:)` / `VCardAddress(value:)` take that escaped form.
 - README and API docs: the minimum is Swift 5.10, not "Swift 4.0+".
 
-## 0.1.0 — 2026-12-01
+## [0.1.0] - 2026-12-01
 
 First release.
 
