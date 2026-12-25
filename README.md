@@ -32,4 +32,10 @@ decisions.
 - No dependencies
 - macOS, iOS, and Linux (Foundation only)
 
-License: MIT.
+## Web Pages
+
+- [swift-vcard on bristleconeit.com](https://bristleconeit.com/freeware/swift-vcard/): what it does, how to install it, and the release notes
+
+## License
+
+MIT; see [LICENSE](LICENSE).
